@@ -10,7 +10,7 @@
   npm 新版默认拦截安装脚本，升级时带 `--allow-scripts=@deepseek-ai/dsh-subprocess-local,koff,node-pty`，缺脚本会在启动时报原生模块错误。
 - 入口：`dsh web`（等价 `--profile web`）启动本地浏览器界面；首次启动自动初始化 `~/.dsh/profiles/web`。
 - 配置根：`~/.dsh`（`DSH_HOME` 未设置时的默认值）。
-- 主要使用面：浏览器界面；2026-11-09 起加开终端使用面：`pi-tui` profile（`@xmoon76/dsh-pi-tui`），与 web 共享会话、凭据与技能，详见插件节。
+- 主要使用面：浏览器界面；`pi-tui` 终端使用面（2026-11-09 加开）已于 2026-12-03 全局退役，裁决与执行清单见插件节同日段。
 
 ## 配置面
 
@@ -101,14 +101,14 @@ models-dev 插件体系（models.dev 目录抓取、`~/.agents_meow/models`
 | `dsh-soft-palette` | 1.0.0 | （退役）自写 client 插件：`ThemeRuntime.overrideTokens` 低对比调色层 | 2026-11-08 装（web）；2026-11-10 盘问裁决退役：catppuccin 主题上位，两者叠色冲突，卸载并删源码（git 历史可找回） |
 | `@nonamelego/dsh-catppuccin` | 0.7.3 | web 面主题：Latte/Frappé/Macchiato/Mocha 四档接入原生主题运行时，一键切换并记住选择（对齐 pi 的 catppuccin-mocha）；另附可开关玻璃皮肤 | 2026-11-10 装（web），离库目录显式 pin 0.7.3（防 minimumReleaseAge 滤版教训复用）；engines >=0.1.7-rc.1 兼容 0.2.2-rc.1；Mocha 档与 Omarchy 终端主题（同为 mocha）对齐，视觉验收待用户刷新实况 |
 | `dsh-meow-preset` | 1.0.0 | 自写 bundle：喵喵模式精简日常预设（id `meow`，order 0）：standard 减 schedule 四件、delegation 四件、todo、present、plugin-manager 工具，保留 goal、jobs、计划模式、ask-user、web_fetch、技能与压缩，applyPatch: true（2026-11-10 起：挂内建 Codex 风格 `apply_patch` 对齐 pi 编辑形态，上游预设默认关闭；strict 解析无 pi 侧修复层）；plan-mode 提示段照抄 standard，仅 todo_write 引用句适配（本预设不挂 todo） | 2026-11-09 装（web），源码在 `dot_dsh/plugins/dsh-meow-preset/`（chezmoi 部署至 `~/.dsh/plugins/`，profile link 绑定，见 2026-11-12 事故段）；`application: applied` 零告警，dump-config 含完整声明且行上无激活诊断；同日复制进 pi-tui profile（link 同源）；2026-11-10 改 applyPatch: true 后 dump-config 即时反映 |
-| `dsh-herdr-state` | 0.1.0 | 自写插件：把 dsh 会话状态上报给 herdr 状态栏（协议对齐 herdr 官方 pi 集成：`pane.report_agent_session` / `pane.report_agent`，agent 报 `dsh`）；working/idle 取 Stable `subscribeState`，blocked 用 Advanced editor seam 轮询编辑器座位占用（审批/问卷），仅 `HERDR_ENV=1` 时启用 | 2026-11-09 装（pi-tui profile），源码在 `dot_dsh/plugins/dsh-herdr-state/`（chezmoi 部署至 `~/.dsh/plugins/`，profile link 绑定）；`application: applied`，实跑 `herdr agent list` 已识别 `agent: dsh`、`agent_status: working`；blocked 态实机验证待触发一次审批流程；上游 dsh-pi-tui 发布 blocked 字段后改用订阅（见 2026-11-09 盘问记录） |
+| `dsh-herdr-state` | 0.1.0 | （退役 2026-12-03）自写插件：把 dsh 会话状态上报给 herdr 状态栏（协议对齐 herdr 官方 pi 集成：`pane.report_agent_session` / `pane.report_agent`，agent 报 `dsh`）；working/idle 取 Stable `subscribeState`，blocked 用 Advanced editor seam 轮询编辑器座位占用（审批/问卷），仅 `HERDR_ENV=1` 时启用 | 2026-11-09 装（pi-tui profile），源码在 `dot_dsh/plugins/dsh-herdr-state/`（chezmoi 部署至 `~/.dsh/plugins/`，profile link 绑定）；`application: applied`，实跑 `herdr agent list` 已识别 `agent: dsh`、`agent_status: working`；blocked 态实机验证待触发一次审批流程；上游 dsh-pi-tui 发布 blocked 字段后改用订阅（见 2026-11-09 盘问记录）；2026-12-03 随 pi-tui profile 全局退役（唯一宿主是 pi-tui 扩展 API），仓库源码删除，Omarchy 侧随 profile 清理卸载 |
 | `dsh-meow-git-attribution` | 0.1.0 | 自写插件：dsh 会话内 `git commit` 自动追加 `Co-Authored-By: 白小喵 <noreply@pi.dev>`（对齐 Pi 的 git-attribution 扩展，harness 层覆盖全部仓库）；挂 `tools/pre-execute` 改写最后一个 `-m` 消息，幂等（已有 trailer 跳过），`-F`/裸 `-m`/编辑器形态放行退回准则手写兜底，不写 Generated-By | 2026-11-10 装（web 与 pi-tui），源码在 `dot_dsh/plugins/dsh-meow-git-attribution/`（chezmoi 部署至 `~/.dsh/plugins/`，profile link 绑定）；逻辑冒烟 `node --test` 七例全绿（曾抓捕获组取错导致的双追加 bug），临时仓库端到端三场景（追加/幂等/-F 放行）通过；热生效即当轮会话可用 |
 | `dsh-prompt-relocation` | 0.1.0 | 自写插件：扩展提示迁出系统提示词（2026-11-10 盘问裁决），挂在 `system-prompt/assemble` waterfall，把名称不匹配保留前缀（`tool:` `deployment:` `plan:` `team:` `context:` `ui:` `harness:`，patch 可改 `keepPrefixes`）的段搬进 runtime 上下文快照，模型在首条用户消息之后读到它们；段名保留为快照内来源标注，`complete` 段由组装自动恢复不受影响 | 2026-11-10 装（pi-tui 与 web；web 侧动机：`dsh-zen-remote-push` 与 `free-search:engines` 两段迁出，push_notify 工具与推送通道保留），源码在 `dot_dsh/plugins/dsh-prompt-relocation/`（chezmoi 部署至 `~/.dsh/plugins/`，profile link 绑定）；`application: applied` 零告警，dump-config 含插件行；逻辑级冒烟（真实 dsh-system-prompt 服务 + 插件 waterfall）通过：mcp-resource-servers 进快照带 provenance、harness 身份与工具指导原位保留，冒烟固化入仓库 `node --test`（首跑还抓到 `harness:identity` 误搬 bug，补 `harness:` 前缀修复）；端到端待新会话观察 |
-| `@xmoon76/dsh-pi-tui` | 0.5.6 | pi-tui 系终端前端：装成 `pi-tui` profile（与 web 共享会话、凭据、技能），engines 精确声明 dsh >= 0.2.2-rc.1（上游有版本配对矩阵与 compat CI），pi 直系键位（Esc Esc rewind、Ctrl+S steer、Ctrl+R 输入历史、`!` 与 `!!` shell 模式）、Session fork/rewind/lineage、Extension API 分层稳定入口 | 2026-11-09 装（pi-tui profile），伴喵喵预设；安装三教训记录在案（见下方 2026-11-09 段）：@latest 在仓库 cwd 被 pnpm minimumReleaseAge 滤成 0.5.5 配对错位（离库目录显式 pin 修复）、patch 缺 llm-pi-ai 行报 NO_ADAPTER、update 前对上游配对矩阵；三方内存实测冷启 274 MB、十轮 203 MB（协议与全程数字存 grilling 记录）；版本策略 @latest 浮动 |
+| `@xmoon76/dsh-pi-tui` | 0.5.6 | （退役 2026-12-03）pi-tui 系终端前端：装成 `pi-tui` profile（与 web 共享会话、凭据、技能），engines 精确声明 dsh >= 0.2.2-rc.1（上游有版本配对矩阵与 compat CI），pi 直系键位（Esc Esc rewind、Ctrl+S steer、Ctrl+R 输入历史、`!` 与 `!!` shell 模式）、Session fork/rewind/lineage、Extension API 分层稳定入口 | 2026-11-09 装（pi-tui profile），伴喵喵预设；安装三教训记录在案（见下方 2026-11-09 段）：@latest 在仓库 cwd 被 pnpm minimumReleaseAge 滤成 0.5.5 配对错位（离库目录显式 pin 修复）、patch 缺 llm-pi-ai 行报 NO_ADAPTER、update 前对上游配对矩阵；三方内存实测冷启 274 MB、十轮 203 MB（协议与全程数字存 grilling 记录）；版本策略 @latest 浮动；2026-12-03 全局退役（见同日裁决段），如复活按上游配对矩阵成对装回 |
 
 2026-11-07 精简裁决：headless profile 整体退役（从不跑一次性 CLI 任务），插件只维护 web 一份；
 如需重建用 `dsh plugin --profile headless add <pkg>`。2026-11-09 盘问裁决开出 pi-tui profile 例外
-（终端前端，见插件表）。
+（终端前端，见插件表；2026-12-03 收回，见同日裁决段）。
 编辑形态 2026-11-10 落定：dsh 内建 `@deepseek-ai/dsh-tool-fs` 自带 Codex 风格 `apply_patch`
 （语法同 pi 的 `@d3ara1n/pi-apply-patch`，输出对齐 Codex rust-v0.158.0；`applyPatch` 开关默认关），
 喵喵预设已开（见插件表），web 与 pi-tui 两面同时生效，`dsh-patch-edit-plus` 的兼容等待随之作废。
@@ -165,6 +165,24 @@ profile 侧 `pnpm add link:~/.dsh/plugins/<name>` 重绑该稳定路径（pnpm �
 教训：chezmoi 属性前缀是路径的一部分，改属性即改名；凡外部机制持有的仓库绝对路径快照
 （pnpm link、脚本、配置内路径）都不跟随 chezmoi 改名，动前缀后须全仓 grep 旧路径并重绑。
 
+2026-12-03 裁决：pi-tui 终端使用面全局退役，收回 2026-11-09 的例外。终端面开出后未成为日常路径，
+配对矩阵跟进、patch 镜像同步、herdr 上报链的维护面大于使用价值；将来若回头，pi-tui 0.5.8 起的
+Daemon 形态（Host 常驻、`web enable` 与 `acp` 免 TUI 管理）是更省的再入口，按上游配对矩阵成对装回。
+连带退役 `dsh-herdr-state`（唯一宿主是 pi-tui 扩展 API；herdr 状态栏本体与 pi 集成不受影响），
+bash 与 nushell 的 `dst` 别名同批清除。仓库侧 patch、插件源码、别名已删；Omarchy 侧执行清单：
+
+```bash
+dsh plugin --profile pi-tui remove @xmoon76/dsh-pi-tui
+dsh plugin --profile pi-tui remove dsh-herdr-state
+rm -rf ~/.dsh/profiles/pi-tui
+```
+
+同批裁决 dsh 基线升到 0.2.2-rc.5（0.2.2 线最终版；pi-tui 已退，engines 配对不再构成约束），
+Omarchy 侧 mise 声明升版后 `mise install`（安装脚本白名单照 2026-11-05 记录），升级后跑
+`dsh --profile web --dump-config` 组合校验。rc.5 起 DeepSeek 模型搜索走服务端免费、非 DeepSeek
+模型默认改走 DeepSeek Search API，free-search 接管时仍插件优先，降级路径实况待升级后核验。
+0.2.3 alpha 线有自写插件接口迁移与默认编辑模式切换，继续不跟，等 rc 再议。
+
 ## 凭据与沙箱
 
 - 凭据优先级：启动环境快照 > `~/.dsh/.credentials.yaml` > 启动目录 `.env` > `~/.dsh/.env`。`~/.env_self` 只被 shell 加载，因此从终端启动 `dsh web` 时才有 `DEEPSEEK_API_KEY` 等变量；图形启动器启动时不可见。
@@ -191,7 +209,6 @@ profile 侧 `pnpm add link:~/.dsh/plugins/<name>` 重绑该稳定路径（pnpm �
 chezmoi diff                                        # 预览部署差异
 dsh --profile web --dump-config                     # 组合校验：patch 可加载、模型路由存在
 dsh web --no-open --port 3081                       # 冷启动校验（验证后关闭）
-dsh --profile pi-tui                                # 终端前端冷启动校验（横幅应示 dsh-0.2.2-rc.1 · tui-v0.5.6）
 ```
 
 浏览器内确认：技能目录含 grilling 与 lark 系技能；内建模型（zai-coding-cn、deepseek）可选。
