@@ -114,6 +114,10 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 
 | [`docs/misc/Edge与Firefox书签合并经验.md`](docs/misc/Edge与Firefox书签合并经验.md) | Edge 与 Firefox 书签合并：同步引擎与文件层两套真相、去重映射与两地手术 |
 
+#### windows/（Windows 工作机维护）
+
+| [`docs/windows/e5v3工作机-26h2安装与芯片组驱动记录.md`](docs/windows/e5v3工作机-26h2安装与芯片组驱动记录.md) | X99 寨板装 26H2 的绕过路线查证（SSE4.2 硬门槛、LabConfig 现状）、Intel 新版芯片组 INF 移除 X99 后经 MU Catalog 老包除账的方案、系统体检结构性结论 |
+
 ## 边界规则
 
 ### Always Do
