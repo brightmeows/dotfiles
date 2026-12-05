@@ -31,6 +31,10 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 
 修改源文件后运行 `chezmoi apply`，`.chezmoiscripts/` 的合并脚本自动执行同步。脚本统一使用 `run_onchange_after_` 前缀（数据文件部署后执行 + 内容变化才运行）；两个 `run_after_` 例外（触发条件不在模板 hash 里）见 [docs/dev/chezmoi-sync-scripts.md](docs/dev/chezmoi-sync-scripts.md)。
 
+> **⚠️ 定向 apply 不跑脚本**：`chezmoi apply <target>` 只处理该 target 下的常规文件，`.chezmoiscripts/` 脚本一律跳过，数据文件已部署但合并不发生（如 Pi settings 的包 retract 不会传导）。
+> 需要单同步一处时，部署后手动渲染执行对应脚本：
+> `chezmoi execute-template < .chezmoiscripts/run_onchange_after_merge-pi-settings.sh.tmpl | bash`。
+
 | 配置文件 | 源文件 | 目标文件 | 合并策略 |
 |---------|--------|---------|---------|
 | Git config | `dot_gitconfig.meow` | `~/.gitconfig` | .meow 覆盖同名键，保留 local-only 键 |
@@ -151,3 +155,4 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 - **hook 安装**：package.json 的 `prepare` 脚本在 `pnpm install` 时写入 `core.hooksPath .githooks`（local、相对路径），新机器 clone 后 `pnpm install` 即激活。
 
 > 本仓库曾于 2026-10 短暂试验 jujutsu colocated 后回退，试验记录与 jj 特性速查见 [docs/dev/jujutsu-migration.md](docs/dev/jujutsu-migration.md)。
+| [`docs/windows/工作机gpg-卸载scoop-gpg改用git自带.md`](docs/windows/工作机gpg-卸载scoop-gpg改用git自带.md) | scoop gpg 与 git 自带 gpg 冲突根因（gpgconf.ctl 便携模式、MSYS 路径语义）、卸载决策与单 gpg 布局、shim 残留清理、升级核对点与回滚路 |
