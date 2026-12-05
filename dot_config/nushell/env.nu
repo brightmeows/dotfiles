@@ -79,11 +79,27 @@ if ($nu.os-info.name != "windows") {
 }
 
 # GitHub token
-try {
-    let gh_token = (do { gh auth token } | str trim)
-    if not ($gh_token | is-empty) {
-        $env.GITHUB_TOKEN = $gh_token
+# gh auth token 在 Windows 上单次约 400ms（进程启动税 + Defender 扫描），是 REPL
+# 启动慢的主因，跑 24h TTL 缓存；过期或 gh 失败时回退旧缓存，不阻塞启动。
+let token_cache = [$nu.cache-dir github-token] | path join
+mut gh_token = (if ($token_cache | path exists) { open --raw $token_cache | str trim } else { "" })
+let token_stale = (if ($token_cache | path exists) {
+    ((date now) - (ls $token_cache | get 0.modified)) >= 1day
+} else {
+    true
+})
+if $token_stale {
+    mkdir ($token_cache | path dirname)
+    try {
+        let fresh = (gh auth token | str trim)
+        if not ($fresh | is-empty) {
+            $gh_token = $fresh
+            $fresh | save -f $token_cache
+        }
     }
+}
+if not ($gh_token | is-empty) {
+    $env.GITHUB_TOKEN = $gh_token
 }
 
 # Editor

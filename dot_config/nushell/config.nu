@@ -35,8 +35,3 @@ alias lg = lazygit
 alias k = kubectl
 alias urldecode = url decode
 alias urlencode = url encode
-
-# GitHub CLI token（与 dot_bashrc 语义一致）
-if (which gh | is-not-empty) {
-    try { $env.GITHUB_TOKEN = (gh auth token) }
-}
