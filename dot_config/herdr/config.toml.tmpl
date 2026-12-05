@@ -22,6 +22,11 @@ surface_dim = "black"
 [terminal]
 # Matches -c "#{pane_current_path}" on every split, window, and session
 new_cwd = "follow"
+{{- if eq .chezmoi.os "windows" }}
+# 不设时 Windows fallback 为 pwsh/powershell；本机统一 nushell（PATH 解析 scoop shims）。
+# Linux 侧不设，维持 $SHELL 现状。
+default_shell = "nu"
+{{- end }}
 
 [keys]
 # Alt+i 对齐 zellij 模式入口；Ctrl+Space 让给 fcitx5 中英文切换（输入法层拦截，TUI 收不到）
