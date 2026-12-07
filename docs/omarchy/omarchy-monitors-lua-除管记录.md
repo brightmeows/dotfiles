@@ -34,3 +34,15 @@ git 历史兜底：纳管版本见 `23815ec` 与 `e3bb0a8`，`git show <commit>:
 切档行为复核：`cat ~/.local/state/omarchy/monitor-scaling.log`；生效值：`hyprctl -j monitors | jq '.[].scale'`；除管生效验证：`chezmoi managed | rg monitors` 应无输出。
 
 GDK 固定验证：`systemctl --user show-environment | rg '^GDK_SCALE='` 与 `tr '\0' '\n' < /proc/$(pgrep -f quickshell | head -1)/environ | rg '^GDK_SCALE='` 均应为 1；改完 hyprland.lua 后 `hyprctl reload` 让新值生效。
+
+## 4.6 语义重写（2026-12-07）
+
+Omarchy 4.6.0 升级（当日 13:07）由升级流程就地重写了 `monitors.lua`，文件语义整体变更，本节取代上文中的文件角色描述：
+
+- 权威转移到 panel：缩放、分辨率、排列、刷新率、旋转由 bar 的显示器面板设置，按物理显示器（描述符而非端口）存进 `~/.local/state/omarchy/monitors/settings`，换端口不再丢配置。
+- `monitors.lua` 降级为覆盖层：在 Omarchy 默认与 panel 选择之后加载，只管 panel 覆盖不到的内容。panel 的选择对该显示器始终胜出，除非在文件里关掉。
+- 定制姿势：`hl.monitor({ output = "desc:<显示器描述符>", ... })` 写显式规则；`omarchy_monitor_panel_settings = false` 整体忽略 panel 选择（跨机共用 dotfiles 时用）。
+- 写手从切档器一家扩为两家：升级迁移器也会就地重写本文件，除管裁决被进一步验证，继续维持不得纳管。
+- 旧恢复方法注意：git 历史里的纳管版本是旧语义的完整监视器配置，不能直接写回新结构；恢复定制应按新姿势写覆盖规则，历史版本只作内容参考。
+- GDK 固定政策不受影响：`hyprland.lua` 的 `GDK_SCALE=1` 固定在 `require("hypr.monitors")` 之后，仍压得住通配值。
+- panel 存储复核：`cat ~/.local/state/omarchy/monitors/settings`；显示器面板改动即写入，无需 apply。
