@@ -1,0 +1,19 @@
+{
+  "searchRouting": {
+    "providers": [
+      "deepseek",
+      "exa",
+      "duckduckgo",
+      "anysearch",
+      "keenable",
+      "tavily",
+      "tinyfish",
+      "querit",
+      "serpdive"
+    ],
+    "fallbackOn": ["quota", "transient", "network", "invalid-response", "unsupported"]
+  },
+  "ssrf": {
+    "allowRanges": ["198.18.0.0/16"]
+  }
+}

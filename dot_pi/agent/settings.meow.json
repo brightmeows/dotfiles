@@ -16,6 +16,10 @@
     "maxChangedLines": 10
   },
   "defaultTools": ["-edit", "-write"],
+  "extensions": [
+    "-/home/brightmeows/.pi/agent/extensions/omarchy/extensions/web-search.ts",
+    "-/home/brightmeows/.pi/agent/extensions/omarchy/extensions/web-fetch.ts"
+  ],
   "packages": [
     "npm:@brightmeows/pi-aliases",
     "npm:@brightmeows/pi-ask-user-question",
@@ -33,6 +37,7 @@
     "npm:@brightmeows/pi-tui-working-status",
     "npm:@d3ara1n/pi-apply-patch",
     "npm:@sidshaytay/pi-secret-safe",
-    "npm:pi-goal-moonland"
+    "npm:pi-goal-moonland",
+    "npm:pi-web-access"
   ]
 }
