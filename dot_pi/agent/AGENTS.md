@@ -36,29 +36,6 @@ tags: [pi, mcp, settings]
 > 服务器增删优先用 `pi mcp add/remove`（写同一文件），手改文件后 `/reload` 生效。
 > `settings.json` 的 `extensions` 不应再出现 `-builtin:mcp`（适配器安装时写入的禁用项），内建 MCP 默认加载。
 
-## web-search.json（已迁出本目录）
-
-pi-web-access 的搜索路由（`searchRouting` 顺序回退链）源文件现为 [`dot_pi/web-search.json`](../web-search.json)，部署到 `~/.pi/web-search.json`；手改后 apply。
-
-**迁出原因**：pi-web-access 的配置路径解析 `getWebSearchConfigDir()`（`~/.pi/agent/npm/node_modules/pi-web-access/dist/index.js`）按序分支：
-`PI_CODING_AGENT_DIR` → `XDG_CONFIG_HOME` 已设时查 `$XDG_CONFIG_HOME/pi/` 再查 `~/.pi/` → 未设时查 `~/.pi/agent/` 再查 `~/.pi/`。
-`~/.pi/web-search.json` 是唯一两个分支都检查的位置：本机 GUI 会话 `XDG_CONFIG_HOME` 已设（TTY/SSH 登录未设），
-文件放 `~/.pi/agent/` 时 GUI 上下文会解析到不存在的 `~/.config/pi/`，路由从未生效；
-放 `~/.pi/` 则同机 GUI 与 TTY、非 XDG 平台（Windows Git Bash）全部命中。该函数每进程首查一次即缓存，改文件后需重启 pi。
-
-**维护要点**：
-
-- curator UI 运行时回写的 `provider` 字段会被下次 apply 覆盖（顶层 `provider` 存在时会顶掉 `searchRouting`，如需临时换源记得回来删）；回写落在解析出的同一文件，不会产生副本。
-- API key 不入仓库，用 `$ENV_VAR` 引用或依赖环境变量优先级。
-- `ssrf.allowRanges`（当前值 `["198.18.0.0/16"]`）：mihomo TUN fake-ip 把域名解析成
-  198.18.x.x 假地址，pi-web-access 的 SSRF 防护会把它误判为内网地址拦截（报
-  `Blocked internal address for <域名>`），故加白名单放行。范围依据：上游 README 要求写“覆盖代理
-  fake-ip 池的最窄范围”，本仓库各机 `fake-ip-range` 同源未显式配置、即默认 `198.18.0.1/16`，
-  改 `fake-ip-range` 或再撞同一报错时按此复核。安防含义：放行后域名级 SSRF 防护失效
-  （提示注入可借 pi 诱导抓取内网服务），残余防护仅剩 URL 字面内网 IP 与 fake-ip-filter 域名
-  （`*.lan`/`*.local` 解析真实内网 IP 仍拦）。
-- 若 `~/.config/pi/web-search.json` 被人为创建，会优先于 `~/.pi/web-search.json` 被读到（XDG 分支先查它），排查路由失效时先看这里。
-
 ## 踩坑点：enabledModels 不是可用性过滤
 
 `~/.pi/agent/settings.json` 的 `enabledModels`（Pi 运行时管理，不入 `settings.meow.json`）配置的是会话模型范围（Ctrl+P 循环与 `/scoped-models`）。不在其中的模型照常注册，可用 `/model` 与 `--model` 选用（`pi --list-models` 也照常列出）。新增模型后若循环里没有，先看这里，别怀疑模型源。
