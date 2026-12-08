@@ -16,6 +16,10 @@
     "maxChangedLines": 10
   },
   "defaultTools": ["-edit", "-write"],
+  "extensions": [
+    "-/home/brightmeows/.pi/agent/extensions/omarchy/extensions/web-search.ts",
+    "-/home/brightmeows/.pi/agent/extensions/omarchy/extensions/web-fetch.ts"
+  ],
   "packages": [
     "npm:@brightmeows/pi-aliases",
     "npm:@brightmeows/pi-ask-user-question",

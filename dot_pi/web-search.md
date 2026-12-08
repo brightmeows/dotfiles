@@ -63,7 +63,7 @@
 | tavily | 1 | 2 | 1.5 | 4.5 | 唯一直答 2026-10 新特性条目的源 |
 | tinyfish | 2 | 0 | 2 | 4 | 时效方向返回 2024-10 旧闻，硬伤 |
 | querit | 1 | 1 | 1.5 | 3.5 | 全面平庸，无硬伤无亮点 |
-| serpdive | — | — | — | — | 无 key 未测 |
+| serpdive | 未测 | 未测 | 未测 | 未测 | 无 key |
 
 ### 方法论局限
 
@@ -88,7 +88,7 @@
 
 ### 重审触发条件
 
-- exa credit 耗尽、无卡渠道政策收紧，或 duckduckgo 频繁 invalid-response——触发顺序重测。
-- serpdive 注册成功——实测并入链。
-- bocha 充值或 brave 免费层回归——按未启用表的条件重启评估。
+- exa credit 耗尽、无卡渠道政策收紧，或 duckduckgo 频繁 invalid-response 时，触发顺序重测。
+- serpdive 注册成功后实测并入链。
+- bocha 充值或 brave 免费层回归时，按未启用表的条件重启评估。
 - pi-web-access 大版本变更 provider 行为时。
