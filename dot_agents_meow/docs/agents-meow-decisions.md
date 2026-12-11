@@ -398,6 +398,11 @@
   JetBrains 研究（arXiv:2508.21433）：observation masking 与 LLM summarization 效果相当但成本减半，机制比担心管用。
 - 否决与指针：“并行与串行”不进主文件（强模型默认已并行独立调用）；“补丁式编辑”保持工具无关的行为层写法，主文件不驻 apply_patch 工具名与跨端条件句，失败率实测见 dot_pi/agent/docs/apply-patch-failure-modes.md。
 - 粒度裁决：查证与完整获取优先于往返效率；效率手段（缓存、并行、收窄）不得以截断信息为代价；“读完整相关范围”而非机械全文；“拿不准或涉及随时间变化的事实”才联网确认。
+- 抓取换通道条：2026-12 本机会话审计（11 月以来 271 会话），`fetch_content` 直取成功率 78.5%（59/275 失败：403 反爬 20、404 死链 13、
+  网络错误 9、JS 渲染 8）；同月 page2ai 跨机实测（22,720 次抓取）内置 fetch 家族打开率 82.2%，对本地浏览器 91.0%、hosted reader 86.5%，
+  403 集中命中直取而 reader 与浏览器几乎免疫（uscis.gov 对内置 WebFetch 连续 403，同域 Jina/Exa 打开 599 次）；失败样例中 6 次 JS 渲染页
+  全部报错收场，无换通道动作。措辞工具无关（概念级 hosted reader 与浏览器自动化），与“补丁式编辑”同款处理。配置侧配套：
+  `fetchRouting.allowRemoteHostedProviders` 已开，维护要点见 `dot_pi/agent/AGENTS.md`。
 
 ## 错了怎么办
 
