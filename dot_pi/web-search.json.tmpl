@@ -13,6 +13,14 @@
     ],
     "fallbackOn": ["quota", "transient", "network", "invalid-response", "unsupported"]
   },
+  "fetchRouting": {
+    "allowRemoteHostedProviders": true
+  },
+{{- if eq .chezmoi.os "linux" }}
+  "fetchContent": {
+    "curl": "curl_chrome146"
+  },
+{{- end }}
   "ssrf": {
     "allowRanges": ["198.18.0.0/16"]
   }
