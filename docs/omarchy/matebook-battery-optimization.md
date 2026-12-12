@@ -9,6 +9,10 @@
 
 续航无单一元凶，是“电池老化 + 长期结构性耗电 + 若干可修项”的叠加。电池健康度 71.9%（39.74/55.24 Wh，271 循环）是不可逆底盘；本次修掉/接管的有：电池时 CPU boost 不关（已装自动规则）、mihomo 的 DoT 直连 IP 触发 TUN 探测警告风暴（已移除该 fallback）、文件索引器电池上照常索引（已关）、无功率观测手段（已建常驻采样）。内核切换（9-18）对放电率的影响在数据上高度可疑（见下表）但未定罪，对照实验待数据积累后决定。
 
+**2026-12-12 复盘**：三个悬项收口，一个结论修正。修正：充电阈值“无约束力”只对 BAT1 的 sysfs 与 upower 两个通道成立，huawei-wmi 平台接口（charge_control_thresholds）实证生效，现由 Omarchy `omarchy battery limit` 命令管理（状态 on，threshold 40-70）。
+收口：待机耗电实测 0.6-1.1%/h（0.25-0.45 W），无需优化。实证：档位闭环工作正常，12-12 电池重负载会话全程 power-saver 生效，boost 关闭、CPU 约 2.05 GHz 封顶、峰值 19 W。
+电池健康度 71.5%（39.5/55.2 Wh，315 循环），较 9 月 271 循环的 71.9% 仅降 0.4 个百分点，老化速度正常。
+
 ## 放电数据（upower 历史，已过滤 0 值坏点）
 
 | 日期 | 放电采样均值 | 内核 | 备注 |
@@ -28,7 +32,7 @@
 
 | 嫌疑 | 证据 | 结论 |
 |------|------|------|
-| 充电阈值削减可用容量 | sysfs 报 40-70、upower 报 75-80，实测一路充到 100% 才停 | 两套接口均无实际约束力，排除 |
+| 充电阈值削减可用容量 | sysfs 报 40-70、upower 报 75-80，实测一路充到 100% 才停 | 2026-09 结论：两接口均无约束力，排除。2026-12 修正：BAT1 sysfs 与 upower 无约束力维持，huawei-wmi 平台接口经 omarchy battery limit 实证生效，12-12 凌晨开机停在 70% 为直接证据，限充已开启（threshold 40-70） |
 | mihomo 日志风暴是“这几天的变化” | 9-14 有 77 万行、9-17 有 63.5 万行，9-19 反而 2.8 万 | 长期现象，但仍是真实耗电项，已修（见下） |
 | xkbcomp 键位重编译、DNS 降级 | 每天都有，量级稳定 | 长期现象，非变化点 |
 | 动态壁纸、workbuddy 常驻 | 壁纸服务自 9-16 晚测试后未再运行；workbuddy 未常驻 | 排除 |
@@ -47,7 +51,7 @@
 
 **battery-boost 退役（2026-09-27）**：它与 omarchy-power-profiles-daemon（PPD，4.5 起由 Omarchy 构建替代 stock）双头控制 boost 冲突。
 内核语义是全局 boost=0 时对任意 per-policy boost 属性的任何写入都返回 EINVAL，
-而 PPD 0.30 把 boost 写失败当 fatal、直接中止整个档位应用——只要 battery-boost 在电池上把全局 boost 置 0，
+而 PPD 0.30 把 boost 写失败当 fatal、直接中止整个档位应用：只要 battery-boost 在电池上把全局 boost 置 0，
 PPD 切档就必然失败（插拔瞬间则是与 udev 异步的竞速），电池开机时 PPD 初始应用也失败。
 上游已确认根因（issue #172/#188/#189，MR #235 “amd-pstate: don’t fail profile switch when boost is disabled globally”，
 2026-08-13 提交时尚未合并发布），Kali bug #9784 独立复现。
@@ -58,11 +62,31 @@ PPD 切档就必然失败（插拔瞬间则是与 udev 异步的竞速），电�
 
 ## 待数据再定
 
-- **待机耗电**：power-log 积累挂起时段数据后，若占比可观再做唤醒源与设备挂起配置。
-- **内核对照**：确认 9-18 后耗电上升则重启旧内核/快照做同场景对比。
 - **内存项**（swappiness/THP/beatoraja JVM）：逐项 A/B 实测，收益不明确即回退。
-- **WiFi powersave**：Omarchy 注明收益仅零点几瓦且有空闲延迟尖峰代价，实测后再定。
+
+## 已收口（2026-12-12）
+
+- **待机耗电**：power-log 跨夜挂起间隙实测 0.6-1.1%/h，折合 0.25-0.45 W，s2idle 状态良好，唤醒源与设备挂起配置不再立项。
+- **内核对照**：现内核 7.3.6-17-omarchy，12-12 重负载会话 13.4 W 落在 9 月 8.8-15.6 W 历史区间内，9-18 异常未复现，干净对照撤销排队，再现异常再立题。
+- **WiFi powersave**：不采纳。Omarchy 全局强制关闭（/etc/NetworkManager/conf.d/omarchy-wifi-powersave.conf，wifi.powersave = 2），官方理由是省电仅瓦特零头、代价 20-300 ms 空闲链路延迟尖峰与 Intel 固件掉链。
+  本机网卡 Realtek RTL8822CE 不在 Omarchy 唯一白名单（AX211）内，收益 0.3-0.5 W（轻载底盘约 5%）压不过稳定性风险。
+
+## 更激进限制策略盘点（2026-12-12，均不采纳）
+
+配置面在 PPD 档位与硬件限充之外的可选项，按激进度排列：
+
+| 策略 | 机制与预期收益 | 否决理由 |
+|------|------|------|
+| scaling_max_freq 电池侧封顶（如 1.6 GHz） | udev 规则跟电源事件写 cpufreq 上限，重负载可省 2-4 W | 唯一有实义的一档，但代价正是电池上重负载场景的性能，未实施，需要时配 power-log A/B 再立项 |
+| ryzenadj STAPM/cTDP 封顶 | 整 APU 功率预算硬上限，比频率封顶更彻底 | 内核 lockdown integrity 挡 MSR 写，放行需 msr.allow_writes=on，属主动绕过 lockdown 的安全回退；且 Lucienne 的 stapm-limit 在上游支持矩阵标注效果存疑（fast-limit 可用），收益与频率封顶同质，否 |
+| ASPM policy=powersave / powersupersave | PCIe 链路空闲省瓦特级 | rtw88 上游 2026 年仍在给 RTL8822CE 机型加禁 ASPM 的 DMI quirk（8 月 ASUS TUF FA506IH、11 月 HP 15s-fr5xxx，ASPM 加深 LPS 令固件无法唤醒），本卡有案底，否 |
+| TLP 常驻 | 聚合电池策略守护进程 | 与 PPD 双头控制，重蹈 battery-boost 覆辙，现有收益已入账，否 |
+| 核心离线（cpuN/online） | 减少并发核数 | 现代 AMD 空闲 C-state 收得很好，空闲收益近零、突发性能受损，纯亏，否 |
+
+结论：比当前更狠的杠杆只剩“用性能换瓦数”一类，与电池上的实际用途（重负载）直接冲突，全部不采纳。轻载侧省电的实际大头是屏幕亮度，属使用习惯，不在配置面。
 
 ## 观测口径
 
 power-log 的 CSV 每行：`ts,time,status,current_uA,voltage_uV,watts,capacity_pct,cpu_mhz_avg,load1,gpu_busy_pct`。功率由电池端电流电压乘积计算（µA×µV），与 upower 的 energy-rate 同源不同采样，交叉验证用两者差值。
+> 复盘：2026-12-12（限充通道修正、待机耗电收口、档位闭环实证、更激进策略盘点）
+| 12-12 | 13.4 W | 7.3.6-17-omarchy | 凌晨重负载会话（load 5-13、GPU 20-35%），功率积分口径，取样自 power-log 全样本；电量百分比口径为 15.7 W，差 17%，系老电池负载压降令百分比偏悲观 |
