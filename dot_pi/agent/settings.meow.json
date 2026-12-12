@@ -32,6 +32,7 @@
     "npm:@brightmeows/pi-subdir-agents-md",
     "npm:@brightmeows/pi-tui-editor-input-tweaks",
     "npm:@brightmeows/pi-tui-esc-hold",
+    "npm:@brightmeows/pi-tui-read-image",
     "npm:@brightmeows/pi-tui-statusline",
     "npm:@brightmeows/pi-tui-thinking-flow",
     "npm:@brightmeows/pi-tui-working-status",
