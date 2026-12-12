@@ -46,6 +46,7 @@
 | mihomo DoT 移除 | fallback 去掉 `tls://8.8.4.4:853`，保留两个 DoH 域名源 | `/etc/mihomo/config.yaml`（源：[dot_config/clash-meta](../../dot_config/clash-meta/)） | 下次挂起恢复/换网后 `get empty name` 日志量 | 恢复 `config.yaml.bak-20260920` |
 | localsearch 电池不索引 | `index-on-battery=false` | dconf（gsettings） | 电池时段索引日志消失 | 设回 true |
 | power-log 常驻采样 | systemd user 服务，5 秒粒度记录功率/电量/频率/负载/GPU | `~/.local/bin/power-log.sh`、`~/.config/systemd/user/power-log.service`（源：[dot_local/bin](../../dot_local/bin/)、[dot_config/systemd](../../dot_config/systemd/)） | `~/.local/state/power-log/*.csv` 持续落盘 | `systemctl --user disable --now power-log` |
+| critical-poweroff drop-in | 2026-12-12 落地：UPower drop-in 把低电量动作从 Auto 钉成 PowerOff（lockdown 禁休眠后 Auto 退化为挂起且挂不住，凌晨事故实证，根因见 [secure-boot 记录](omarchy-secure-boot切换与休眠冲突记录.md)的低电量事故节）；sleep.conf.d 的 HibernateDelaySec 一并纳管 | 系统侧 `/etc/UPower/UPower.conf.d/70-critical-poweroff.conf`、`/etc/systemd/sleep.conf.d/10-hibernate-delay.conf`（源 [dot_config/power-policy](../../dot_config/power-policy/README.md)） | upower 重启无解析报错；真实动作在下次电量触底表现为自动干净关机 | 删两份 drop-in 文件并 `systemctl restart upower`；休眠恢复后应把动作改回 Hibernate |
 
 ## 退役记录
 
