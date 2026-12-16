@@ -150,6 +150,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 ## Git Workflow
 
 - **分支策略**：日常修改直推 main（单人仓库）；大幅重构用 `git worktree` 隔离。
+- **镜像仓库**：main 推送 GitHub 后由 `.github/workflows/mirror.yml` 自动同步至镜像仓库，镜像细节只在该 workflow 中定义。镜像无主权、永远跟随 GitHub，不要向镜像仓库手动推送或添加其 remote，镜像侧分叉由该 workflow 的 force push 自动收敛。
 - **提交**：Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `chore:`），中文说明，按逻辑变更拆分提交。
 - **验证以 hook 为准**：`git commit` 触发 `.githooks/pre-commit`（`pnpm format:check` / `pnpm lint` 全量 + markdownlint 与中文引号检查仅暂存 md），只检查不写回；失败时先本地修复（`pnpm format` / `pnpm lint:fix`），再重新 `git add` 提交。
 - hook 外补验一律原样运行 `.githooks/pre-commit` 或照抄其中的命令行，不自拼检查组合、不用 `--no-verify` 绕过；确需绕过时事后必须原样补跑全部检查并如实报告。
