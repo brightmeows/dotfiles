@@ -4,8 +4,8 @@ on:
   push:
     branches: "main"
   schedule:
-    # 每日兜底重推：GITHUB_TOKEN 完成的推送不触发本 workflow，
-    # 由本 cron 收敛潜在漂移
+    # 每日兜底：GITHUB_TOKEN 完成的推送不触发本 workflow；
+    # force push 同时把镜像侧被直接写入的分叉强制收敛回 GitHub 状态
     - cron: "10 5 * * *"
 
 jobs:
@@ -29,5 +29,5 @@ jobs:
       - name: Push main and tags to Codeberg
         run: |
           git remote add codeberg git@codeberg.org:brightmeows/dotfiles.git
-          git push codeberg main
-          git push codeberg --tags
+          git push --force codeberg main
+          git push --force codeberg --tags
