@@ -1,11 +1,12 @@
 {
   "searchRouting": {
     "providers": [
-      "deepseek",
       "exa",
-      "duckduckgo",
-      "anysearch",
       "keenable",
+      "deepseek",
+      "zai",
+      "anysearch",
+      "duckduckgo",
       "tavily",
       "tinyfish",
       "querit",
@@ -14,8 +15,11 @@
     "fallbackOn": ["quota", "transient", "network", "invalid-response", "unsupported"]
   },
   "fetchRouting": {
-    "allowRemoteHostedProviders": true
+    "allowRemoteHostedProviders": true,
+    "providers": ["http", "jina", "tinyfish", "querit", "exa", "deepseek"]
   },
+  "zaiApiKey": "$ZHIPU_API_KEY",
+  "zaiEndpoint": "china",
 {{- if eq .chezmoi.os "linux" }}
   "fetchContent": {
     "curl": "curl_chrome146"

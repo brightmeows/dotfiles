@@ -48,7 +48,7 @@ pi-web-access 的搜索路由（`searchRouting` 顺序回退链）源文件现�
 **维护要点**：
 
 - curator UI 运行时回写的 `provider` 字段会被下次 apply 覆盖（顶层 `provider` 存在时会顶掉 `searchRouting`，如需临时换源记得回来删）；回写落在解析出的同一文件，不会产生副本。
-- API key 不入仓库，用 `$ENV_VAR` 引用或依赖环境变量优先级。
+- API key 不入仓库，凭据来源的规矩与 zai 的例外见 [`dot_pi/web-search.md`](../web-search.md) 的“配置机制”。
 - `ssrf.allowRanges`（当前值 `["198.18.0.0/16"]`）：mihomo TUN fake-ip 把域名解析成
   198.18.x.x 假地址，pi-web-access 的 SSRF 防护会把它误判为内网地址拦截（报
   `Blocked internal address for <域名>`），故加白名单放行。范围依据：上游 README 要求写“覆盖代理
@@ -56,15 +56,16 @@ pi-web-access 的搜索路由（`searchRouting` 顺序回退链）源文件现�
   改 `fake-ip-range` 或再撞同一报错时按此复核。安防含义：放行后域名级 SSRF 防护失效
   （提示注入可借 pi 诱导抓取内网服务），残余防护仅剩 URL 字面内网 IP 与 fake-ip-filter 域名
   （`*.lan`/`*.local` 解析真实内网 IP 仍拦）。
-- `fetchRouting.allowRemoteHostedProviders`（当前 `true`）：放行 hosted 抓取兜底（Jina Reader keyless 是默认链首位可用项），
+- `fetchRouting.allowRemoteHostedProviders`（当前 `true`）：放行 hosted 抓取兜底，首位是 keyless 的 Jina Reader，
   接住直取 403 反爬与 JS 渲染页。默认 `false` 的理由是隐私：hosted 服务自任 fetch，目标 URL 与重定向链离开本机，绕过本地 SSRF 门。
   2026-12 会话审计：直取 `fetch_content` 成功率 78.5%（59/275 失败，403 与 JS 渲染占可救部分大半），业界同机实测 hosted reader
-  打开率约 95%。默认链 firecrawl/crawl4ai 无 key 自动跳过；要厚兜底把 `exa`、`deepseek`（key 已有）显式加入 providers。
-- `fetchContent.curl`：机器相关配置，模板按平台注入，Windows 渲染时不产出该键。`curl_chrome146` 是本机（Arch，extra/curl-impersonate 包）
-  的 wrapper 名，直取层走 Chrome TLS 指纹；`command not found` 属不可恢复错误，命令名失效时整个远程 fetch 连 hosted 兜底都不跑，
-  升级 Arch 包后核对 wrapper 是否仍在（`pacman -Ql curl-impersonate | grep bin/curl_chrome`）。
-  Windows 工作机要启用：上游 lexiforest/curl-impersonate 的 GitHub releases 提供 Windows 预编译二进制（新版单二进制，配数组形式如
-  `["curl-impersonate", "--impersonate", "chrome146"]`，命令名以实际为准），装好后本机直改目标文件，不入源。
+  打开率约 95%。
+- `fetchRouting.providers`（当前 `http`、`jina`、`tinyfish`、`querit`、`exa`、`deepseek`）：整份抓取顺序，写了就替换默认链，
+  增删源时整串重写。免 key 与免费的在前，按页计费的 `exa`、`deepseek` 垫后；本机没有 key 的源自动跳过。
+- `fetchContent.curl`：模板只在 linux 分支注入，直取层走 Chrome TLS 指纹。`command not found` 属不可恢复错误，命令名失效时整个远程
+  fetch 连 hosted 兜底都不跑。`curl_chrome146` 是本机（Arch，extra/curl-impersonate 包）的 wrapper 名，升级 Arch 包后核对 wrapper
+  是否仍在（`pacman -Ql curl-impersonate | grep bin/curl_chrome`）。Windows 不启用：2026-12-17 在工作机出口经扩展实测，Chrome 指纹
+  没有让会话史里 403 过的站点变得可读，x.com 只拿到 200 的 JS 壳，v2ex 被 Cloudflare 下挑战页，扩展自带的 Node 路径结果相同。
 - 若 `~/.config/pi/web-search.json` 被人为创建，会优先于 `~/.pi/web-search.json` 被读到（XDG 分支先查它），排查路由失效时先看这里。
 
 ## 踩坑点：enabledModels 不是可用性过滤

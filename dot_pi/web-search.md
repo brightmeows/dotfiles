@@ -10,20 +10,26 @@
 - API key 一律走 `~/.env_self` 的 legacy 环境变量（如 `TAVILY_API_KEY`），JSON 里不写 `"$VAR"` 占位。
   原因：`$VAR` 引用在变量缺失时抛 credential 类错误，而 `fallbackOn` 不含该类别，routing 会中断整条链而不是跳到下一家（`gemini-search.ts` 的 `classifyProviderError` 钉死的行为）。
   环境变量路径则天然安全：变量不在时 provider 直接 `unavailable` 跳过，注册后填值即生效，无需再动 JSON。
+  唯一例外是 zai：扩展只认 `ZAI_API_KEY`，而 pi 侧的 key 名是 `ZHIPU_API_KEY`，为不把 key 值存两处，模板写 `"zaiApiKey": "$ZHIPU_API_KEY"`。
+  缺 `ZHIPU_API_KEY` 的机器上路由走到 zai 会中断本条链，所以 zai 排在 `deepseek` 之后，轮到它时 `exa`、`keenable`、`deepseek` 都已失败。
 - `/curator` 等命令持久化设置时会写到新路径 `~/.pi/agent/web-search.json`，与本文件分发的 legacy 路径并存漂移，出现行为不一致时先查两份文件。
 
-## 已启用源（fallback 顺序 = 实测质量降序）
+## 已启用源（按 fallback 顺序）
+
+排序依据是免 key 可用加实测表现，同档里付费源排在免费源之后。实测来自 2026-10-12 与 2026-12-16 两轮，见下文 Benchmark 与复测。
 
 | 顺序 | 源 | 凭据 | 免费额度 | 实测定位 |
 |---|---|---|---|---|
-| 1 | exa | `EXA_API_KEY` | 注册送 $20，每月循环 $10 credit，无卡 | 时效与长尾最强，返回页面级内容；耗尽 credit 报 quota 自动下落 |
-| 2 | duckduckgo | 无需 key | 无限（HTML 抓取） | 中文最贴；无 SLA，偶发空结果报 invalid-response 自动下落 |
-| 3 | anysearch | `ANYSEARCH_API_KEY` | 付费 key（已有） | 官方源命中稳定；时效弱 |
-| 4 | keenable | 无需 key | 公共端点 1000 次/时、10 QPS/IP | 论坛与邮件列表深挖强；中文弱 |
-| 5 | tavily | `TAVILY_API_KEY` | 1000 credits/月，无卡 | 行业标杆，时效好；本地样本未显出口碑优势 |
-| 6 | tinyfish | `TINYFISH_API_KEY` | 不计费，30 次搜索/分 + 150 次 fetch/分 | 时效完败（返回两年前旧闻），其余方向可用 |
-| 7 | querit | `QUERIT_API_KEY` | 1000 请求/月，无卡 | 全面平庸，无硬伤无亮点 |
-| 8 | serpdive | 未注册 | krill 免费（官网口径月度 1000 credits，无卡） | 注册被 Cloudflare 拦截；链尾保留，拿到 `sd_live_` key 填 `SERPDIVE_API_KEY` 即自动生效 |
+| 1 | exa | `EXA_API_KEY`，可省 | 无 key 走 Exa MCP；注册送 $20，每月循环 $10 credit，无卡 | 时效与长尾稳，返回页面级内容；耗尽 credit 报 quota 自动下落 |
+| 2 | keenable | 无需 key | 公共端点 1000 次/时、10 QPS/IP | 论坛与邮件列表深挖强；2026-12 复测中文 4/4 命中，旧标签“中文弱”待重测确认 |
+| 3 | deepseek | `DEEPSEEK_API_KEY` | 按成功请求计费，搜索与抓取各 $0.75/千次（官方定价页） | 长尾最好，挖到当月内核补丁；中文查询返回日文英文，4 条 0 中文 |
+| 4 | zai | `"zaiApiKey": "$ZHIPU_API_KEY"` | 计入 GLM Coding Plan 配额（上游口径，额度条款未查到） | 中文全中文带正文；时效带日期但混 google 跳转链接；长尾偏通用问答 |
+| 5 | anysearch | `ANYSEARCH_API_KEY` | 付费 key（已有） | 官方源命中稳定；时效弱 |
+| 6 | duckduckgo | 无需 key | 无限（HTML 抓取） | 中文最贴；无 SLA，偶发空结果报 invalid-response 自动下落；连续搜索触发 bot check 后 1 小时不可用 |
+| 7 | tavily | `TAVILY_API_KEY` | 1000 credits/月，无卡 | 行业标杆，时效好；本地样本未显出口碑优势 |
+| 8 | tinyfish | `TINYFISH_API_KEY` | 不计费，30 次搜索/分 + 150 次 fetch/分 | 时效完败（返回两年前旧闻），其余方向可用 |
+| 9 | querit | `QUERIT_API_KEY` | 1000 请求/月，无卡 | 全面平庸，无硬伤无亮点 |
+| 10 | serpdive | 未注册 | krill 免费（官网口径月度 1000 credits，无卡） | 注册被 Cloudflare 拦截；链尾保留，拿到 `sd_live_` key 填 `SERPDIVE_API_KEY` 即自动生效 |
 
 ## 未启用源（移除原因，防重复踩坑）
 
@@ -85,6 +91,7 @@
 - **DeepResearch Bench / DeepSearchQA**：深度研究 agent 的报告级评测（22 领域 / 900 prompt 多步搜寻）。
 - **aimultiple 方案**：8 家 API × 100 条真实查询 × LLM judge 逐条打分（4000 条结果），是个人可复制的规模化横评做法。
 - **FRAMES / FreshQA**：多跳事实与时效问答，带 ground truth，对应本文 benchmark 的中文与时效方向。
+- **Artificial Analysis Search Index**（2026-12-10 数据）：28 家搜索 API 在 DeepSearchQA、BrowseComp 200 题子集与 AA-Omniscience 上的合榜，英文题。Exa 82、Keenable 83、DeepSeek 69，Tavily 未入榜。
 
 ### 重审触发条件
 
@@ -92,3 +99,29 @@
 - serpdive 注册成功后实测并入链。
 - bocha 充值或 brave 免费层回归时，按未启用表的条件重启评估。
 - pi-web-access 大版本变更 provider 行为时。
+- 调整链序前，先按“复测（2026-12-16）”的设计重跑同一组三条查询。
+
+## 复测（2026-12-16）
+
+### 设计
+
+沿用 2026-10-12 的三条查询，6 个源各跑一次、每次取 4 条，共 18 次搜索，出口为 Windows 工作机，zai 经 MCP 端点直接调用。只记观察不记分：每格 1 个样本，非盲评。
+
+### 结果
+
+| 源 | 中文 | 时效 | 长尾 |
+|---|---|---|---|
+| exa | 3/4 中文 | 命中 0.57 | 3 个修复仓库，加 2023 年的 LKML |
+| keenable | 4/4 中文 | 命中 0.57，带出 v0.57.2 | 社区修复仓库与 Omarchy 帖子 |
+| deepseek | 0/4 中文，2 条日文 | 命中 0.57 | 最好，挖到 2026-11-07 的 MateBook DMI quirk 内核补丁 |
+| zai | 全中文，带正文摘要 | 命中 0.57，9 条里 3 条是 google 跳转链接 | 前几条是 askubuntu、内核源码、论坛，没挖到新补丁 |
+| anysearch | 3/4 中文 | 命中 0.57 | 通用问答站 |
+| duckduckgo | bot check，1 小时内不可用 | 同左 | 同左 |
+
+### 结论
+
+`deepseek` 从链头移到 `exa`、`keenable` 之后。链头只要成功就不下落，它在链头时中文查询拿回日文英文，后面更贴的源轮不到。Artificial Analysis 的榜单独立印证同一方向，见“业界基准对照”。
+
+### 局限
+
+每格 1 个样本，同一出口 IP，结论只到方向级。`deepseek` 与 `zai` 的先后没有分开的样本支撑，换位前先重跑本设计。
