@@ -56,8 +56,12 @@ def --env load-env-file [path: string] {
 # processing (load-env on +=) accidentally replaces PATH (observed on Windows).
 let _system_path = ($env.PATH | default ($env.Path | default ""))
 
-load-env-file ($env.HOME | path join ".env_common")
-load-env-file ($env.HOME | path join ".env_self")
+# Home portability: directly launched Windows nushell has no HOME; HOME injected by git-bash is a POSIX-style path (/c/...), which path join cannot parse.
+# On Windows, always use nushell's built-in home; on Unix, respect the HOME override.
+let home = (if ($nu.os-info.name == "windows") { $nu.home-dir } else { ($env.HOME? | default $nu.home-dir) })
+
+load-env-file ($home | path join ".env_common")
+load-env-file ($home | path join ".env_self")
 
 # Convert PATH to list
 $env.PATH = ($env.PATH | split row (char env_sep))
@@ -74,7 +78,7 @@ if ($_sys_missing | length) > 0 {
 # On Windows, PNPM_HOME comes from the scoop pnpm package (machine environment);
 # overriding it here with a POSIX-only path breaks global installs.
 if ($nu.os-info.name != "windows") {
-    $env.PNPM_HOME = $"($env.HOME)/.local/share/pnpm"
+    $env.PNPM_HOME = $"($home)/.local/share/pnpm"
     $env.PATH = ($env.PATH | prepend $env.PNPM_HOME)
 }
 
