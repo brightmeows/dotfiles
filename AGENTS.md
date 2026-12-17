@@ -108,7 +108,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 #### skills/（技能与工具接入）
 
 | [`docs/skills/npx-skills-usage.md`](docs/skills/npx-skills-usage.md) | npx skills 作用域机制、remove 假成功 bug、安全操作姿势与验证方法、WorkBuddy 技能桥接单元 |
-| [`docs/skills/lark-cli技能环境与维护记录.md`](docs/skills/lark-cli技能环境与维护记录.md) | lark-cli 技能环境：安装来源差异、版本对齐与 skills CLI 已知 bug |
+| [`docs/skills/lark-cli技能环境与维护记录.md`](docs/skills/lark-cli技能环境与维护记录.md) | lark-cli 技能环境：安装来源差异（URL 源已含 scripts/）、版本对齐、skills CLI 已知 bug 与 Windows 工作机安装记录 |
 
 ### dev/（开发环境与工具链）
 

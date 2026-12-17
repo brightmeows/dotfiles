@@ -1,8 +1,8 @@
 # lark-cli 技能环境与维护记录
 
-> 记录时间：2026-07-31（2026-08-05 复核：版本升至 1.0.83，内容仍准确）
-> 适用版本：lark-cli 1.0.83、skills CLI（skills.sh）1.5.21
-> 主机：Fedora Kinoite，用户 `brightmeows`
+> 记录时间：2026-07-31（2026-08-05 复核：版本升至 1.0.83；2026-12-18 Windows 工作机首装并复核来源差异，见第八节）
+> 适用版本：lark-cli 1.0.83（Linux）/ 1.0.101（Windows）、skills CLI（skills.sh）1.5.21（Linux）/ 1.11.0（Windows）
+> 主机：Fedora Kinoite（用户 `brightmeows`）；Windows 工作机 e5v3（用户 `19601`）
 
 ## 一、环境概况
 
@@ -23,10 +23,13 @@ lark-cli 同时维护**两套技能内容来源**：
 
 | 来源 | 命令 | 文件系统内容 |
 |---|---|---|
-| **well-known**（open.feishu.cn） | lark-cli 自带 / `lark-cli update` 触发 | 仅 SKILL.md + 少量 references，**不含 `scripts/`** |
+| **well-known**（lark-cli 内嵌同步） | lark-cli 自带 / `lark-cli update` 触发 | 仅 SKILL.md + 少量 references，**不含 `scripts/`** |
 | **GitHub 仓库**（larksuite/cli） | `npx skills add larksuite/cli -y -g` | 完整文件夹：SKILL.md + 全部 references + **`scripts/`** |
+| **URL 源**（open.feishu.cn） | `npx -y skills add https://open.feishu.cn -s '*' -g -y` | 完整文件夹：SKILL.md + 全部 references + **`scripts/`**（skills CLI 1.11.0 实测，含 16 个 .py） |
 
-部分 SKILL.md 强制要求运行脚本（如 lark-slides 的 `scripts/xml_text_overlap_lint.py`、lark-doc 的 `scripts/doc_word_stat.py`）。脚本属于“机器资源”，**不内嵌进二进制**，必须落在文件系统才能运行——因此只有 GitHub 源能让这些 MUST 步骤真正可用。
+URL 源是官方安装指南（feishu-cli-installation-guide）现行第 1 步的写法，指南原文 `--skill` 不带值，在 1.11.0 里等价于 `-s '*'`。它与 well-known 的关键差别：走 skills CLI 的发现端点下载，内容完整；well-known 是 lark-cli 二进制内嵌恢复，仍缺 `scripts/`（第三节 update 陷阱的清除对象即它）。
+
+部分 SKILL.md 强制要求运行脚本（如 lark-slides 的 `scripts/xml_text_overlap_lint.py`、lark-doc 的 `scripts/doc_word_stat.py`）。脚本属于“机器资源”，**不内嵌进二进制**，必须落在文件系统才能运行；well-known 源不含它们，GitHub 与 URL 源才能让这些 MUST 步骤真正可用。
 
 ## 三、关键陷阱：`lark-cli update` 会冲掉 GitHub 安装
 
@@ -35,7 +38,7 @@ lark-cli 同时维护**两套技能内容来源**：
 - 文件系统上的 `scripts/`、多出的 references **被清掉**；
 - `.skill-lock.json` 里来源从 `github` 退回 `well-known`。
 
-**没有任何环境变量或 flag 能跳过这个技能同步**（`LARKSUITE_CLI_NO_SKILLS_NOTIFIER` 只抑制通知，不同步）。这是官方工具的内在设计，无法绕过。
+**没有任何环境变量或 flag 能跳过这个技能同步**（`LARKSUITE_CLI_NO_SKILLS_NOTIFIER` 只抑制通知，不同步）。这是官方工具的内在设计，无法绕过。（1.0.101 Windows 侧未复测，升级时仍按两步工作流假设。）
 
 ## 四、标准维护工作流
 
@@ -44,6 +47,7 @@ lark-cli 同时维护**两套技能内容来源**：
 ```bash
 lark-cli update                         # ① 升级二进制；会顺手把技能恢复成 well-known（无 scripts）
 npx skills add larksuite/cli -y -g      # ② 从 GitHub 重装完整技能（带回 scripts + 全部 references）
+npx -y skills add https://open.feishu.cn -s '*' -g -y   # ②' 官方 URL 源等价（1.11.0+，内容同样含 scripts/）
 ```
 
 > 第 ② 步正是 lark-cli 二进制自己在异常恢复时给出的官方重装指令，可放心使用。
@@ -70,7 +74,7 @@ lark-cli skills list                                # 列出已注册技能
 
 1. **升级** lark-cli 1.0.77 → 1.0.80。
 2. **原生重装** lark 技能为 GitHub 源（`npx skills add larksuite/cli -y -g`），获得完整文件夹含 scripts。
-3. 清理掉早期手动补丁（手动放置的脚本、lark-shared 的手动编辑段）——现已被上游内容覆盖，**当前零手动编辑**。
+3. 清理掉早期手动补丁（手动放置的脚本、lark-shared 的手动编辑段），现已被上游内容覆盖，**当前零手动编辑**。
 4. 验证：3 个强制脚本原生就位且可运行；pi 的 27 个 lark 技能链接全部可用（0 断链）。
 
 ## 六、已知非致命告警
@@ -95,3 +99,16 @@ lark-cli skills list                                # 列出已注册技能
   ```
 
   不装也不影响 rust-meta-cognition 本身工作。
+
+## 八、Windows 工作机安装记录（2026-12-18）
+
+e5v3（Windows 11 26H2）按官方指南完成首装，与 Linux 侧的差异与结论：
+
+- **CLI 通道**：`npm install -g @larksuite/cli`（1.0.101）。npm 全局落在 scoop nodejs 的 persist 目录
+  （`D:\\ScoopGlobal\\persist\\nodejs\\bin`，经 `apps\\nodejs\\current` junction 链暴露进 PATH），随 node 升级保留。
+  npm 11 的 install-scripts 警告仅提示性：postinstall 实际已执行（包的 `files` 白名单不含 `bin/`，
+  平台二进制只能来自 postinstall 的 GitHub Release 下载，checksums.txt 校验）。
+- **技能来源**：URL 源装 25 个技能入 `~/.agents/skills/`，含 `scripts/`，与二进制内嵌清单完全一致（1.0.83 时代为 27，上游有增删）。
+- **pi 集成**：无需 Linux 侧的符号链接结构，pi 原生扫描 Agent Skills 通用目录 `~/.agents/skills/`（见 pi 文档 skills.md），新会话即可发现；本机 opencode 共享同一 canonical。
+- **配置与授权**：`lark-cli config init --new` 阻塞式输出验证 URL，agent 以 nohup 后台跑并提取 URL 交用户浏览器完成（复用已有应用）；`lark-cli auth login --recommend` 输出授权 URL，配套 `lark-cli auth qrcode --output` 生成 PNG 二维码随回复展示。DPoP 密钥走 `windows-platform-ksp`（L1）。
+- **被拒权限**：`vc:meeting.realtime:read`（企业管理员禁止申请，CLI 标记勿重试）。
