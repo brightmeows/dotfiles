@@ -29,12 +29,12 @@
 | 7 | tavily | `TAVILY_API_KEY` | 1000 credits/月，无卡 | 行业标杆，时效好；本地样本未显出口碑优势 |
 | 8 | tinyfish | `TINYFISH_API_KEY` | 不计费，30 次搜索/分 + 150 次 fetch/分 | 时效完败（返回两年前旧闻），其余方向可用 |
 | 9 | querit | `QUERIT_API_KEY` | 1000 请求/月，无卡 | 全面平庸，无硬伤无亮点 |
-| 10 | serpdive | 未注册 | krill 免费（官网口径月度 1000 credits，无卡） | 注册被 Cloudflare 拦截；链尾保留，拿到 `sd_live_` key 填 `SERPDIVE_API_KEY` 即自动生效 |
 
 ## 未启用源（移除原因，防重复踩坑）
 
 | 源 | 移除原因 | 重新启用条件 |
 |---|---|---|
+| serpdive | pi-web-access 0.49.0（2026-12-16）移除了内置 provider，配置里出现该名会让 `searchRouting` 校验抛错、整条路由不可用；此前注册被 Cloudflare 拦截，从未拿到 key | 注册成功后按扩展的 [custom-providers 食谱](https://github.com/nicobailon/pi-web-access/blob/main/docs/custom-providers.md#serpdive) 配 `customSearchProviders.serpdive`（`SERPDIVE_API_KEY` 走 `$` 引用），先实测再决定是否入链 |
 | brave | 2026-02 取消免费层，改每月 $5 credit（约 1000 次），且免费计划也要求绑卡验证身份 | 出现真免费层 |
 | kagi | 纯付费订阅 | 不考虑 |
 | bocha | 付费，支付宝充值无海外卡门槛，中文质量最强 | 需要中文最强源时充值，加 `BOCHA_API_KEY` 并排前 |
@@ -69,7 +69,7 @@
 | tavily | 1 | 2 | 1.5 | 4.5 | 唯一直答 2026-10 新特性条目的源 |
 | tinyfish | 2 | 0 | 2 | 4 | 时效方向返回 2024-10 旧闻，硬伤 |
 | querit | 1 | 1 | 1.5 | 3.5 | 全面平庸，无硬伤无亮点 |
-| serpdive | 未测 | 未测 | 未测 | 未测 | 无 key |
+| serpdive | 未测 | 未测 | 未测 | 未测 | 无 key，当时在链尾 |
 
 ### 方法论局限
 
@@ -96,7 +96,7 @@
 ### 重审触发条件
 
 - exa credit 耗尽、无卡渠道政策收紧，或 duckduckgo 频繁 invalid-response 时，触发顺序重测。
-- serpdive 注册成功后实测并入链。
+- serpdive 注册成功后先按 custom-providers 食谱加回，再实测决定是否入链。
 - bocha 充值或 brave 免费层回归时，按未启用表的条件重启评估。
 - pi-web-access 大版本变更 provider 行为时。
 - 调整链序前，先按“复测（2026-12-16）”的设计重跑同一组三条查询。
