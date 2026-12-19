@@ -107,7 +107,7 @@ keyboard-us ↔ rime   ascii_mode reset: 0
 
 ## 自定义词库
 
-`custom.dict.yaml` 通过 `import_tables` 聚合：cn_dicts（雾凇词库：8105 字表 + base/ext/tencent）、zhwiki、moegirl，并在 `...` 分隔符后补收缺失字音（如“垌 dòng”）。rime 编译时合并为单个 `table.bin`。
+`custom.dict.yaml` 通过 `import_tables` 聚合：cn_dicts（雾凇词库：8105 字表 + base/ext/tencent + others 容错读音）、zhwiki、moegirl，并在 `...` 分隔符后补收缺失字音（如“垌 dòng”）。rime 编译时合并为单个 `table.bin`。
 
 **添加字/词**：在 `...` 之后追加一行，列以 Tab 分隔：
 
