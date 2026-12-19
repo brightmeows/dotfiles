@@ -51,4 +51,4 @@ patch:
       __include: symbols_caps_v:/symbols/Vfs
   # processors 使用方案默认链（ascii_composer/recognizer/key_binder/...）
   translator/dictionary: custom      # 词库：聚合 cn_dicts + zhwiki + moegirl + 补字（见 custom.dict.yaml）
-  translator/enable_user_dict: false # 关闭自学习：不记录用户词典、不自动调频，词序固定为词库原始权重
+  translator/enable_user_dict: true  # 开启自学习：用户词典记录并调频，打过一次的词下次升到前列
