@@ -46,12 +46,3 @@ alias urlencode="python3 -c 'import sys, urllib.parse as ul; print(ul.quote_plus
 if command -v nixvim &> /dev/null; then
     export EDITOR=nixvim
 fi
-
-# GitHub CLI token
-if command -v gh &> /dev/null; then
-    GH_TOKEN=$(gh auth token 2>/dev/null)
-    if [ -n "$GH_TOKEN" ]; then
-        export GITHUB_TOKEN="$GH_TOKEN"
-    fi
-fi
-
