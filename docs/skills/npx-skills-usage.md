@@ -1,90 +1,96 @@
 # npx skills 使用规范与踩坑记录
 
-> 2026-08-11 建立。记录 npx skills CLI 的作用域机制、remove 假成功 bug 与安全使用姿势。
+> 记录 npx skills CLI 的作用域机制、全局配置约束、remove 假成功 bug 与安全使用姿势。
 
 ## 背景
 
-本机通过 npx skills 管理全局技能（`~/.agents/skills`）。2026-08-11 清理全部全局技能时发现 remove 命令存在假成功问题，且本机安装了多个 agent（codex、opencode、claude-code、goose、trae、openclaw、hermes-agent 等），导致行为与直觉不符。本文记录源码级分析结论与安全操作姿势。
+本机通过 npx skills 管理全局技能（`~/.agents/skills`）。自 2026-12-21 起，全局配置
+（`~/.config/skills/config.yaml`，dotfiles 源文件 `dot_config/skills/private_config.yaml`）
+把默认作用域固定为 `global`，并把可目标 agent 收窄为 `pi`（Pi 的 `globalSkillsDir` 就是 `.agents/skills`），
+让 npx skills 只写 canonical，不再向各 agent 专属目录写链接或副本。
+早年因多 agent 专属目录副本与 remove 假成功导致的踩坑保留在下方机制说明与变更历史里。
 
-## 关键机制（源码层面，skills CLI 1.5.22）
+## 全局配置约束（skills CLI 1.12.1）
+
+配置文件：`~/.config/skills/config.yaml`（dotfiles 源文件 `dot_config/skills/private_config.yaml`，chezmoi 的 `private_` 属性对应 0600 权限）。
+
+```yaml
+# yaml-language-server: $schema=https://skills.sh/schemas/config.json
+{ scope: global, agents: { include: [pi], default: [pi] } }
+```
+
+- `scope: global`：未显式指定 `-g` / `-p` 的命令默认按全局作用域执行。
+- `agents.include: [pi]` 与 `agents.default: [pi]`：只允许 `pi` 作为目标 agent；Pi 的 `globalSkillsDir` 是 `.agents/skills`，安装直接落 `~/.agents/skills`，不产生任何专属目录链接或副本。
+- 用 `-a` 点名其他 agent 会被拒（`SKILLS_AGENT_NOT_ALLOWED`）；`--all` / `--agent '*'` 也只对 `pi` 生效。
+- 显式 `-p` / `--project` 仍会写项目目录与项目锁；`--no-config` 或 `SKILLS_NO_CONFIG=1` 会绕过本配置。
+- 修改后运行 `npx skills config validate -g` 校验。
+
+## 关键机制（源码层面，skills CLI 1.12.1）
 
 ### universal agent 与 canonical 目录
 
-- `~/.agents/skills` 是 canonical/universal 目录，`skillsDir = ".agents/skills"` 的 agent（codex、opencode、amp、replit 等）都共享它
-- 各 agent 还有专属目录（`globalSkillsDir`）：
-  - codex → `~/.codex/skills`
-  - opencode → `~/.config/opencode/skills`（原 symlink 危险区；2026-10-06 随仓库分发退役，专属目录已删除）
+- `~/.agents/skills` 是 canonical/universal 目录；`skillsDir = ".agents/skills"` 且 `globalSkillsDir = ".agents/skills"` 的 agent（codex、opencode、pi 等）直接读写它，不需要专属目录。
+- 仍有独立全局目录的 agent（`globalReadsCanonical: false` 或路径不同）：
   - claude-code → `~/.claude/skills`
-  - goose → `~/.config/goose/skills`
-  - trae → `~/.trae/skills`
-  - openclaw → `~/.openclaw/skills`
   - hermes-agent → `~/.hermes/skills`
-  - pi → `~/.pi/agent/skills`
-- `detectInstalled` 只检查目录存在性：`~/.codex`、`~/.config/opencode`、`~/.claude`、`~/.config/goose`、`~/.trae`、`~/.openclaw`、`~/.hermes`、`~/.pi/agent` 在本机都存在，因此全部被当作“已安装 agent”
+  - antigravity → `~/.gemini/config/skills`
+  - codebuddy → `~/.codebuddy/skills`
+  - 其余如 goose、trae、openclaw 的目录本机不存在
+- `detectInstalled` 只检查根目录存在性：`~/.claude`、`~/.hermes`、`~/.gemini`、`~/.codebuddy`、`~/.pi/agent` 等在本机仍存在（Omarchy 链接或历史日志），因此只能靠 `agents.include` 约束目标，不能靠删目录。
 
-### remove 的假成功 bug
+### remove 的假成功 bug（1.5.22 记录）
 
-remove 逻辑（`dist/cli.mjs` 5958 行附近）：
+1.5.22 的 remove 逻辑会跳过 canonical 路径，并用 `remainingAgents` 判断 canonical 是否仍被其他 universal agent 使用；只要还有剩余 agent 的安装路径指向 canonical，就报成功但实际不删。
+2026-08-11 实测 lark-* 27 个技能曾因 `remove -g -a codex -a opencode` 假成功残留，最终靠不带 `-a` 才真删。
 
-1. 对每个 targetAgent 清理其专属目录，但 **canonical 路径被跳过**（`if (pathToCleanup === canonicalPath) continue`）
-2. 计算 `remainingAgents`（已安装 agent 减去 targetAgents），只要有任一剩余 agent 的安装路径存在，`isStillUsed = true` → **不删 canonical 文件、不删 lock**
-3. 但无论是否真删，结果都 push `success: true` → **报“Successfully removed”但实际没删**
-
-因此：
-
-| 用法 | 实际效果 |
-|------|---------|
-| `remove X -g -a codex` | **假成功**：opencode 也是 universal 且已安装，其安装路径指向 canonical 存在 → 不删 |
-| `remove X -g -a codex -a opencode` | 仅当 codex+opencode 是**全部**已安装 universal agent 时真删；claude/goose/trae/openclaw 专属目录里的同名副本会被清，但 canonical 删除仍取决于 remainingAgents 中无 universal agent |
-| `remove X -g`（不带 -a） | targetAgents = 全部 60+ agent → remainingAgents 为空 → **必删 canonical + lock**，同时清理所有 agent 专属目录中的同名技能 |
-
-本机实测：lark-* 27 个技能曾因 `-a codex -a opencode` 假成功残留，最终靠不带 `-a` 全部真删。
+当前 1.12.1 在 `agents.include: [pi]` 配置下 `targetAgents` 只有 `pi`，`npx skills remove <技能名> -g -y` 会直接删 canonical 和 lock；2026-12-21 用探针技能复核通过。
 
 ### `--all` 的危险
 
-`remove --all` = `--skill '*' --agent '*'`，不带 `-g` 同样作用于全局，效果是清空 canonical 全部技能。
+`remove --all` = `--skill '*'` 加全部 agent；在当前配置下 agent 虽收窄为 `pi`，仍会清空 canonical 全部已入账技能。
 2026-08-10 事故中它曾顺着 opencode symlink（`~/.config/opencode/skills` → `~/.agents_meow/skills`）删掉仓库源文件；
 该 symlink 已于 2026-10-06 随仓库技能分发退役删除，但**仍然不要用 `--all`**。
 
 ### add 的行为
 
-- `add <repo> -g -a codex`：codex 是 universal agent → 只写 canonical `~/.agents/skills`，所有 universal agent 共享，opencode/pi 都能读到
-- 不带 `-a`：检测到已安装 agent 后 `ensureUniversalAgents(installedAgents)` → 也写 canonical；但会装到各 agent 专属目录（本机 claude/goose/trae/openclaw/hermes 都有副本）
-- 推荐显式 `-a codex`，只装 canonical 一份
+- 当前配置下 `npx skills add <repo> -g -y` 只写 canonical `~/.agents/skills`，安装摘要只列 `Pi`，不产生专属目录链接或副本。
+- `-a` 点名非 `pi` agent 会被 `agents.include` 拒绝；`--all` / `--agent '*'` 也只对 `pi` 生效。
+- 无配置的机器仍会按已安装 agent 展开，向 claude-code、hermes-agent、antigravity、codebuddy 等专属目录写链接，这正是 2026-12-21 清理的外溢链接主要来源；本机不再依赖 `-a codex` 旧姿势。
 
 ## 安全操作姿势
 
 ### 安装
 
 ```bash
-npx skills add <owner>/<repo> -g -a codex
+npx skills add <owner>/<repo> -g -y
 ```
+
+不需要 `-a`；配置已把目标锁定为 `pi`，显式 `-g` 或依赖默认的 `scope: global` 均可。
 
 ### 删除
 
 ```bash
-# 方式 A（推荐）：不带 -a，让 CLI 清理所有 agent 目录 + canonical + lock
+# 不带 -a：配置下 targetAgents 只有 pi，会同时删 canonical 与 lock
 npx skills remove <技能名> -g -y
-
-# 方式 B：列出全部已安装的 universal agent（本机为 codex+opencode），仅清 canonical
-npx skills remove <技能名> -g -a codex -a opencode -y
 ```
+
+不要在 `remove` 里用 `-a`；配置下只允许 `pi`，旧文档里的 `-a codex` 或 `-a opencode` 已被配置拒绝。
 
 ### 删除后必须验证（CLI 报成功 ≠ 真删）
 
 ```bash
-ls ~/.agents/skills/                    # 应为空
+ls ~/.agents/skills/                    # 目标技能目录应消失
 lock="$HOME/.agents/.skill-lock.json"
 [[ -n "${XDG_STATE_HOME:-}" ]] && lock="$XDG_STATE_HOME/skills/.skill-lock.json"
-jq '.skills | length' "$lock"           # 应为 0
+jq '.skills | length' "$lock"           # 对应条目应消失
 find ~ -maxdepth 4 -type d -name "<技能名>" 2>/dev/null | grep -v "\.npm\|node_modules\|\.cache"
 ```
 
 ### 铁律
 
-1. **永远不要 `npx skills remove --all`**（会清空 canonical 全部技能）
+1. **永远不要 `npx skills remove --all`**（仍会清空 canonical 全部已入账技能）
 2. 每次操作后检查 canonical 目录和 lock 文件确认实际效果，不信任 CLI 的 success 报告
-3. 本机不再提供 `skills` wrapper（2026-08-11 移除），裸跑 `npx skills` 需自己确认作用域
+3. 作用域由 `~/.config/skills/config.yaml` 约束为 `global` 加 `pi`；不要用 `-p`（除非有意做项目级安装），不要用 `--no-config` 或 `SKILLS_NO_CONFIG=1` 绕过
 
 ## WorkBuddy 桥接（2026-10-15）
 
@@ -112,6 +118,7 @@ npx skills 的 agent 表里没有 workbuddy（上游 [vercel-labs/skills#1353](h
 - 已存在的实体目录跳过不覆盖（WorkBuddy 市场装的 `grilling`、手放的 `omarchy` 保持原样）
 - 只清理指向 canonical 且源已消失的断链，别处的链接一律不碰
 - `~/.workbuddy` 不存在（WorkBuddy 未安装）时静默退出，不留下任何东西
+- npx skills 的全局配置与 agent 目标限制不作用于本桥接，它只跟随 canonical 目录内容
 
 由此 `add` 后链接自动补上，`remove`（含不带 `-a` 的真删）留下的断链由同一次刷新清掉；机制与 npx skills 版本无关。
 新装的技能要在 WorkBuddy 界面里出现需重启应用或新开会话（应用自身有技能缓存）。
@@ -136,34 +143,45 @@ systemctl --user enable --now workbuddy-skills-sync.path workbuddy-skills-sync.s
 
 ## 本机 agent 状态备忘
 
-| agent | 目录 | universal | 备注 |
+| agent | 根目录 / 扫描根 | 全局技能路径 | 备注 |
 |-------|------|-----------|------|
-| codex | `~/.codex` | 是 | skillsDir = .agents/skills；`~/.codex/skills` 下 16 项 npx 副本 2026-09-24 已删（保留 `.system/` codex 自管系统技能与 Omarchy 只读技能 diagnose-crash/omarchy） |
-| opencode | `~/.config/opencode` | 是 | 专属 skills symlink 已于 2026-10-06 退役删除，技能读 canonical |
-| claude-code | `~/.claude` | 否 | 已弃用，根目录 2026-09-24 删除（内仅 skills 副本与 omarchy 主题，无用户数据），npx 不再检测 |
-| goose | `~/.config/goose` | 否 | 根目录不存在，npx 不检测 |
-| trae | `~/.trae` | 否 | 根目录不存在，npx 不检测 |
-| openclaw | `~/.openclaw` | 否 | 根目录不存在，npx 不检测 |
-| hermes-agent | `~/.hermes` | 否 | 已弃用，根目录 2026-09-24 删除（内仅 44 项 skills 副本，原 openclaw-imports 自管区已不存在），npx 不再检测 |
-| pi | `~/.pi/agent` | 否 | `~/.pi/agent/skills` 副本区 2026-09-24 已删除（45 项均为 canonical/meow 的一致副本，Pi 原生扫描 canonical + settings skills 数组，副本无存在必要）；技能由 `~/.agents/skills`（canonical）单通道承载（settings skills 数组 2026-10-06 移除） |
-| workbuddy | `~/.workbuddy/skills` | 否（不在 agent 表） | CodeBuddy 换牌桌面版，用户技能目录由 `CODEBUDDY_CONFIG_DIR` 决定；npx 不识别它，链接由 `skills-sync-workbuddy` 单元从 canonical 桥接 |
+| codex | `~/.codex` | `~/.agents/skills` | 直接读 canonical；`~/.codex/skills` 只保留 `.system/` 与 7 条 Omarchy 只读技能链接 |
+| opencode | `~/.config/opencode` | `~/.agents/skills` | 根目录已不存在，技能读 canonical |
+| claude-code | `~/.claude` | `~/.claude/skills` | 根目录仍在（Omarchy 主题与 7 条 omarchy 技能链接）；2026-12-21 清掉 36 条 npx 链接，配置下不再成为目标 |
+| goose | `~/.config/goose` | `~/.config/goose/skills` | 根目录不存在，npx 不检测 |
+| trae | `~/.trae` | `~/.trae/skills` | 根目录不存在，npx 不检测 |
+| openclaw | `~/.openclaw` | `~/.openclaw/skills` | 根目录不存在，npx 不检测 |
+| hermes-agent | `~/.hermes` | `~/.hermes/skills` | 根目录仍在（只剩 7 条 omarchy 技能链接）；2026-12-21 清掉 36 条 npx 链接 |
+| antigravity | `~/.gemini/config` | `~/.gemini/config/skills` | 根目录仍在（7 条 omarchy 技能链接）；2026-12-21 清掉 30 条 npx 链接 |
+| codebuddy | `~/.codebuddy` | `~/.codebuddy/skills` | 只剩 `logs/`、`diagnostics/`；`skills/` 2026-12-21 删除（45 条 npx 链接与 14 个 wrangler 旧副本），wrangler 安装记录同时清理 |
+| pi | `~/.pi/agent` | `~/.agents/skills` | 直接读 canonical；`~/.pi/agent/skills` 只剩 7 条 omarchy 链接；`~/.pi/skills` 9 条旧链接 2026-12-21 删除 |
+| workbuddy | `~/.workbuddy/skills` | 不在 agent 表 | CodeBuddy 换牌桌面版，用户技能目录由 `CODEBUDDY_CONFIG_DIR` 决定；npx 不识别它，链接由 `skills-sync-workbuddy` 单元从 canonical 桥接（2026-12-21 保留 68 条链接） |
 
-## 本机技能目录现状（2026-10-06 盘点）
+## 本机技能目录现状（2026-12-21 盘点）
 
-| 目录 | 数量 | 职责 |
+| 目录 | 数量 | 状态 |
 |------|------|------|
-| `~/.agents/skills` | 34 | npx canonical 区：全部技能唯一存放点（含自有 4 仓库的 9 个技能，2026-10-06 安装） |
-| `~/.pi/agent/skills` | 已删 | Pi 原生扫描 canonical，专属副本区冗余（2026-09-24 删） |
+| `~/.agents/skills` | 70 项 | npx canonical 区，技能唯一存放点：npx 账本 60 条，另有 7 条 Omarchy 只读技能链接与 3 个未入账本地技能（codeberg-github-migration、git-hash-repo-conversion、querying-clippy-lints） |
+| `~/.claude/skills`、`~/.hermes/skills`、`~/.gemini/config/skills` | 各 7 项 | 只剩 Omarchy 只读技能链接；npx 链接 2026-12-21 已清 |
+| `~/.codex/skills` | `.system/` 加 7 项 | codex 系统技能与 Omarchy 只读技能链接 |
+| `~/.pi/agent/skills` | 7 项 | 只剩 Omarchy 只读技能链接 |
+| `~/.codebuddy/skills` | 已删 | 45 条 npx 链接与 14 个 wrangler 旧副本，2026-12-21 清理 |
+| `~/.pi/skills` | 已删 | 9 条旧链接，2026-12-21 清理 |
+| `~/.workbuddy/skills` | 68 条链接加 2 个实体目录 | WorkBuddy 桥接保留，由 systemd 单元维护 |
 | `~/.agents_meow/skills` | 已删 | 原仓库本地技能分发区，2026-10-06 随 `dot_agents_meow/skills` 迁往自有 GitHub 仓库而退役；opencode/dsh symlink、Pi settings skills 数组同步移除 |
 
 注意：npx 的 canonical lock 是 `$XDG_STATE_HOME/skills/.skill-lock.json`（本机为 `~/.local/state/skills/.skill-lock.json`；
-未设 `XDG_STATE_HOME` 时回退到 `~/.agents/.skill-lock.json`），格式版本 3。它曾于 2026-08-11 清空后长期未重建，
-2026-10-06 重装自有 4 仓库时由 CLI 重建并将存量技能入账，现存 34 条与 canonical 目录一一对应
-（旧账本的 7 条幽灵条目已随重建消除），`skills update` 账本自此有效，升级前仍建议核对 lock 与目录的一致性。
-家目录 `~/skills-lock.json` 是同一时期的旧格式副本（version 1，只覆盖 2 个 workflow 技能），保留作历史备份，不参与校验。
+未设 `XDG_STATE_HOME` 时回退到 `~/.agents/.skill-lock.json`），格式版本 3，现存 60 条与 canonical 中 npx 管理的技能对应；
+`lastSelectedAgents` 已于 2026-12-21 清空为 `[]`。canonical 另外 10 项为 7 条 Omarchy 链接与 3 个未入账本地技能，不计入 npx 账本。
+家目录 `~/skills-lock.json` 是旧格式副本（version 1，只覆盖 2 个 workflow 技能），保留作历史备份，不参与校验。
 
 ## 变更历史
 
+- 2026-12-21：npx skills 1.12.1 全局配置收紧。新增 `~/.config/skills/config.yaml`（dotfiles 源 `dot_config/skills/private_config.yaml`）：
+  `scope: global`、`agents.include: [pi]`、`agents.default: [pi]`；清理 156 条 canonical 外溢链接（claude 36、hermes 36、
+  gemini/antigravity 30、codebuddy 45、pi 9）、codebuddy 下 14 个 wrangler 旧副本、wrangler 记录
+  `agents-skills-install.jsonc` 与 `cloudflare-skills-repo-cache.json`，并把 lock 的 `lastSelectedAgents` 清空；
+  WorkBuddy 桥接与 `~/Codes/bmz-player` 项目级技能保留
 - 2026-10-15：新增 WorkBuddy 桥接。WorkBuddy 不读 canonical，npx skills 也无 workbuddy agent 条目（上游 #1353 未合并），
   改用 systemd user 单元在 `~/.agents/skills` 变化时把技能链接进 `~/.workbuddy/skills`；本机已桥接 54 个
   （另 2 个为 WorkBuddy 自有实体目录 grilling、omarchy）。源文件入仓库 `dot_local/bin/`、`dot_config/systemd/user/`

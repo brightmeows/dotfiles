@@ -18,7 +18,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 > 验证：`chezmoi source-path` 解析到仓库根；`chezmoi doctor` 显示 source-dir 为 clean 的 git working tree。链接被误删时裸跑 `chezmoi init` 会向默认目录重新 clone，重建链接即可恢复。
 > **⚠️ Windows 新机首跑**：`.sh` 合并脚本的执行依赖 `[interpreters]` 配置（`~/.config/chezmoi/chezmoi.toml`，由本仓库部署），chezmoi 只在启动时加载配置、apply 中途不重读。首遍 apply 会部署全部文件但脚本报 fork/exec 错（预期内），连跑两遍即收敛。机制与实测见 [docs/dev/chezmoi-sync-scripts.md](docs/dev/chezmoi-sync-scripts.md)。
 > **ℹ️ Copy 模式**：本仓库使用 `mode = "file"`（复制模式），目标文件是源文件的副本，运行时回写（如 fcitx5）不会穿透 symlink 到仓库。编辑源文件后需 `chezmoi apply` 同步至 `$HOME`（模板渲染与 `run_onchange_` 脚本也在此步生效）。
-> **⚠️ npx skills**：裸跑时作用于所有已检测 agent（pi、opencode 等），写操作前先确认作用域；`remove` 带部分 `-a` 会报成功但实际不删（剩余 agent 顶住 canonical），不带 `-a` 才会真删 canonical，`remove --all` 会清空 canonical 全部技能。细节与事故记录见 [docs/skills/npx-skills-usage.md](docs/skills/npx-skills-usage.md)。
+> **⚠️ npx skills**：全局配置已固定 `scope: global` 与 `agents.include/default: [pi]`，默认只写 canonical；`-p` 仍写项目目录，`--no-config` 会绕过，`remove --all` 仍会清空 canonical。不要用 `-a` 点名其他 agent，细节见 [docs/skills/npx-skills-usage.md](docs/skills/npx-skills-usage.md)。
 
 | 命令 | 用途 |
 |---|---|
@@ -107,7 +107,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 
 #### skills/（技能与工具接入）
 
-| [`docs/skills/npx-skills-usage.md`](docs/skills/npx-skills-usage.md) | npx skills 作用域机制、remove 假成功 bug、安全操作姿势与验证方法、WorkBuddy 技能桥接单元 |
+| [`docs/skills/npx-skills-usage.md`](docs/skills/npx-skills-usage.md) | npx skills 作用域机制、全局配置约束、remove 假成功 bug、安全操作姿势与验证方法、WorkBuddy 技能桥接单元 |
 | [`docs/skills/lark-cli技能环境与维护记录.md`](docs/skills/lark-cli技能环境与维护记录.md) | lark-cli 技能环境：安装来源差异（URL 源已含 scripts/）、版本对齐、skills CLI 已知 bug 与 Windows 工作机安装记录 |
 
 ### dev/（开发环境与工具链）
