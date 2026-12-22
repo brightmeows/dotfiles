@@ -223,7 +223,8 @@ proxy-providers:
 #     共享同一份测速结果，不产生额外探测流量；tolerance 100ms 抑制出口 IP 漂移
 #     面板上可对它固定优先节点（fixed）：固定节点存活时一直用它，故障自动回退延迟择优
 #     它排在“🚀 节点选择”首位，没有历史选择时默认落它；手动选过节点后由 profile.store-selected 持久化
-# 域名分流组（🤖 AI / ✈️ Telegram / 🎬 流媒体与下载）默认随“🚀 节点选择”，可直接指定具体节点；
+# 域名分流组（🤖 AI / ✈️ Telegram / 🎬 流媒体与下载 / 🎮 Steam）默认随“🚀 节点选择”，可直接指定具体节点；
+# 🎮 Steam 下载 首项 DIRECT 即默认出口，两个 Steam 组的域名归属与规则顺序见 .fragments/rules.part.yaml；
 # 信息类假节点已在 provider 层 exclude-filter 剔除
 # BOF 组默认直连（投稿来源须为住宅 IP），需要时可切到具体节点
 
@@ -250,6 +251,15 @@ proxy-groups:
   - { name: 🤖 AI, type: select, proxies: *DomainGroupMembers, include-all: true }
   - { name: ✈️ Telegram, type: select, proxies: *DomainGroupMembers, include-all: true }
   - { name: 🎬 流媒体与下载, type: select, proxies: *DomainGroupMembers, include-all: true }
+  # Steam 两组：下载组首项 DIRECT 即默认出口，另一组默认随“🚀 节点选择”
+  - name: 🎮 Steam 下载
+    type: select
+    proxies:
+      - DIRECT
+      - 🚀 节点选择
+      - ⚡ 自动选择
+    include-all: true
+  - { name: 🎮 Steam, type: select, proxies: *DomainGroupMembers, include-all: true }
   # BOF 组首项 DIRECT 即默认出口：BOF 投稿要求住宅 IP 来源
   - name: 🎵 BOF
     type: select

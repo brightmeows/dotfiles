@@ -15,6 +15,68 @@
   - DOMAIN-SUFFIX,bmsoffighters.net,🎵 BOF
   - DOMAIN-SUFFIX,manbow.nothing.sh,🎵 BOF
 
+  # Steam 按国内可达性分两组，整段必须排在下方各 RULE-SET 之前：cdn / download / domestic / global
+  # 规则集都收有 Steam 域名，晚于它们就失去了分流
+  # 下载组默认直连：内容下载、国内 CDN、客户端连接调度与 Valve 内容分发 CDN 在国内可达，直连不耗机场流量。
+  # steamserver.net 与 cm.steampowered.com 走直连时客户端才把账号位置判为 CN 并分配国内内容服务器（社区经验）；
+  # steampowered.com 的三条子域规则须排在 Steam 组的 steampowered.com 后缀规则之前
+  - DOMAIN,content-origin.steampowered.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,content.steampowered.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,cm.steampowered.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steamcontent.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steamchina.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steamos.cloud,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steamserver.net,🎮 Steam 下载
+  - DOMAIN-SUFFIX,wmsjsteam.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,wmsj.cn,🎮 Steam 下载
+  - DOMAIN-SUFFIX,csgo.com.cn,🎮 Steam 下载
+  - DOMAIN-SUFFIX,dota2.com.cn,🎮 Steam 下载
+  - DOMAIN-SUFFIX,dl.steam.clngaa.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,dl.steam.ksyna.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,st.dl.bscstorage.net,🎮 Steam 下载
+  - DOMAIN-SUFFIX,st.dl.eccdnx.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,st.dl.pinyuncloud.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steamcontent.tnkjmec.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,xz.pphimalayanrt.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,client-update.queniuqe.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,lv.queniujq.cn,🎮 Steam 下载
+  - DOMAIN-SUFFIX,gstore.val.manlaxy.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steampowered.com.8686c.com,🎮 Steam 下载
+  - DOMAIN-SUFFIX,steamstatic.com.8686c.com,🎮 Steam 下载
+  - DOMAIN,steam.ru.qtlglb.com,🎮 Steam 下载
+  - DOMAIN,steam.eca.qtlglb.com,🎮 Steam 下载
+  - DOMAIN,steam.apac.qtlglb.com,🎮 Steam 下载
+  - DOMAIN,steam.naeu.qtlglb.com,🎮 Steam 下载
+  - DOMAIN,steampipe.akamaized.net,🎮 Steam 下载
+  - DOMAIN,steampipe-kr.akamaized.net,🎮 Steam 下载
+  - DOMAIN,steampipe-partner.akamaized.net,🎮 Steam 下载
+  - DOMAIN,edge.steam-dns.top.comcast.net,🎮 Steam 下载
+  # Steam 组默认随“🚀 节点选择”：社区被墙（DNS 污染加 SNI 阻断），商店与静态资源间歇受扰
+  - DOMAIN-SUFFIX,steampowered.com,🎮 Steam
+  - DOMAIN-SUFFIX,steamcommunity.com,🎮 Steam
+  - DOMAIN-SUFFIX,steamstatic.com,🎮 Steam
+  - DOMAIN-SUFFIX,steamusercontent.com,🎮 Steam
+  - DOMAIN-SUFFIX,steamgames.com,🎮 Steam
+  - DOMAIN-SUFFIX,steamdeck.com,🎮 Steam
+  - DOMAIN-SUFFIX,steam.tv,🎮 Steam
+  - DOMAIN-SUFFIX,s.team,🎮 Steam
+  - DOMAIN-SUFFIX,steamconnecttest.com,🎮 Steam
+  - DOMAIN-SUFFIX,steam-api.com,🎮 Steam
+  - DOMAIN-SUFFIX,steam-chat.com,🎮 Steam
+  - DOMAIN-SUFFIX,valvesoftware.com,🎮 Steam
+  - DOMAIN-SUFFIX,valve.net,🎮 Steam
+  - DOMAIN-SUFFIX,dota2.com,🎮 Steam
+  - DOMAIN-SUFFIX,underlords.com,🎮 Steam
+  - DOMAIN-SUFFIX,playartifact.com,🎮 Steam
+  - DOMAIN,steamcdn-a.akamaihd.net,🎮 Steam
+  - DOMAIN,steamcommunity-a.akamaihd.net,🎮 Steam
+  - DOMAIN,steamstore-a.akamaihd.net,🎮 Steam
+  - DOMAIN,steamusercontent-a.akamaihd.net,🎮 Steam
+  - DOMAIN,steamuserimages-a.akamaihd.net,🎮 Steam
+  - DOMAIN,steamvideo-a.akamaihd.net,🎮 Steam
+  - DOMAIN,steambroadcast.akamaized.net,🎮 Steam
+  - DOMAIN,steammobile.akamaized.net,🎮 Steam
+
   ### 非 IP 类规则
   - RULE-SET,reject_non_ip,REJECT
   - RULE-SET,reject_domainset,REJECT

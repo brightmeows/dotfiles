@@ -47,14 +47,16 @@ tags: [mihomo, clash-meta, proxy, tun]
 
 ## 策略组结构
 
-策略组只按目标域名划分，节点池平铺，不设订阅级或地区分组。定义顺序即面板顺序，共 6 个组：
-`🚀 节点选择`、`⚡ 自动选择`、`🤖 AI`、`✈️ Telegram`、`🎬 流媒体与下载`、`🎵 BOF`。
+策略组只按目标域名划分，节点池平铺，不设订阅级或地区分组。定义顺序即面板顺序，共 8 个组：
+`🚀 节点选择`、`⚡ 自动选择`、`🤖 AI`、`✈️ Telegram`、`🎬 流媒体与下载`、`🎮 Steam 下载`、`🎮 Steam`、`🎵 BOF`。
 
 - `🚀 节点选择`（select，全部规则的默认出口）= `⚡ 自动选择` + DIRECT + `include-all` 平铺的全部节点
 - `⚡ 自动选择`（url-test）是唯一的自动组，当普通成员：排在 `🚀 节点选择` 首位，没有历史选择时默认落它，
   手动选过节点后由 `profile.store-selected` 持久化
-- 域名分流组（AI / Telegram / 流媒体与下载）共用 `&DomainGroupMembers` 锚（🚀 节点选择 + ⚡ 自动选择 + DIRECT），
-  加 `include-all` 后可直接选具体节点；默认随 `🚀 节点选择`，分别承接 `ai_non_ip`、`telegram_*`、`stream_*` + `download_*` 规则
+- 域名分流组（AI / Telegram / 流媒体与下载 / Steam）共用 `&DomainGroupMembers` 锚（🚀 节点选择 + ⚡ 自动选择 + DIRECT），
+  加 `include-all` 后可直接选具体节点；默认随 `🚀 节点选择`，分别承接 `ai_non_ip`、`telegram_*`、`stream_*` + `download_*` 与 Steam 规则
+- `🎮 Steam 下载` 首项 DIRECT 为默认出口：内容下载、国内 CDN、客户端连接调度与 Valve 内容分发 CDN 在国内可达，直连不耗机场流量。
+  `🎮 Steam` 默认随 `🚀 节点选择`：社区被墙（DNS 污染加 SNI 阻断），商店与静态资源间歇受扰
 - `🎵 BOF` 组首项 DIRECT 为默认出口，承接 `bmsoffighters.net` 与 `manbow.nothing.sh`；BOF 投稿来源必须是住宅 IP，故默认直连
 - `proxies` 列表里的项排在 `include-all` 引入的节点之前，首项即默认出口；订阅节点按订阅分段、段内保持订阅顺序，
   `include-all` 不按名称重排（文档写的“按名称排序”对订阅节点不成立）
@@ -64,6 +66,9 @@ tags: [mihomo, clash-meta, proxy, tun]
 
 - 面板组顺序 = 配置里 `proxy-groups` 的定义顺序（metacubexd 以 `GLOBAL.all` 为索引排序），新增组按归属插到对应位置
 - 自动组 `url` 必须与 provider 健康检查 URL 一致（gstatic）：相同 URL 共享测速、不注册额外检查任务；改成其它 URL 会让每轮健康检查对同批节点多测一遍
+- Steam 规则行在 `.fragments/rules.part.yaml` 里整段排在各 RULE-SET 之前（cdn / download / domestic / global 规则集都收有 Steam 域名），
+  `steampowered.com` 的三条子域规则排在 `steampowered.com` 后缀规则之前。清单是自写的，新 CDN 域名漏收时落 MATCH 走代理；
+  验证看 Steam 下载时 `/connections` 里下载连接的 chains
 - 信息类假节点在 provider 层 `exclude-filter` 剔除（`剩余|到期|过期|重置|官网|订阅`）：改词表前先拉 `/providers/proxies` 的真实节点名做命中验证，确认零误伤（真实节点名含“下载”“流媒体”等字样，勿进词表）
 - 不要用真实订阅起独立实例做验证：每起一次都会重新拉取全部订阅，有触发机场风控的风险；结构与规则验证用假节点，订阅相关的验证走部署后的主实例
 

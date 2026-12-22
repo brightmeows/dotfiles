@@ -33,6 +33,15 @@ proxy-groups:
   - { name: 🤖 AI, type: select, proxies: *DomainGroupMembers, include-all: true }
   - { name: ✈️ Telegram, type: select, proxies: *DomainGroupMembers, include-all: true }
   - { name: 🎬 流媒体与下载, type: select, proxies: *DomainGroupMembers, include-all: true }
+  # Steam 两组：下载组首项 DIRECT 即默认出口，另一组默认随“🚀 节点选择”
+  - name: 🎮 Steam 下载
+    type: select
+    proxies:
+      - DIRECT
+      - 🚀 节点选择
+      - ⚡ 自动选择
+    include-all: true
+  - { name: 🎮 Steam, type: select, proxies: *DomainGroupMembers, include-all: true }
   # BOF 组首项 DIRECT 即默认出口：BOF 投稿要求住宅 IP 来源
   - name: 🎵 BOF
     type: select
