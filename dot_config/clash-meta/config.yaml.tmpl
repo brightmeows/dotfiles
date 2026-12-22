@@ -4,27 +4,16 @@
     1. 移除原硬编码私人订阅（Node），proxy-providers 改为下方模板循环
     2. dns.listen 注释（避开 systemd-resolved 抢占 53，靠 tun dns-hijack 接管）
     3. proxy-providers 由 ~/.env_self 的 *_SUBSCRIPTION 合法 http(s) URL 自动注入
-    4. 策略组重写为订阅级自动/手动选择 + 域名分流组（原地区手动组保留）
+    4. 策略组为节点平铺：顶层选择、唯一的自动组、域名分流组，不按订阅或地区分组
     5. 信息类假节点由 provider 层 exclude-filter 统一剔除
   渲染产物含明文订阅 URL，仅落在 $HOME（~/.config/clash-meta/config.yaml），不进 git。
-  规则主体（地区筛选 / rule-providers / 静态规则行）为 .fragments/ 共享片段，
+  规则主体（rule-providers / 静态规则行）为 .fragments/ 共享片段，
   与 party-override.yaml.tmpl（Clash Party 覆写壳，生成物进仓库走 raw 分发）同源 include。
 */ -}}
 {{- /* 订阅提取在 output 子进程内读 ~/.env_self：子进程需要环境变量形式的 $HOME
   （chezmoi 执行命令时继承），模板变量（.chezmoi.homeDir / rawHomeDir）替代不了；
   勿改用环境变量名以外的路径拼接方式，避免依赖 chezmoi 模板数据里的 home 拼写 */ -}}
 {{- $subs := output "bash" "-c" "set -a; . $HOME/.env_self 2>/dev/null; env | grep '_SUBSCRIPTION=' || true" | splitList "\n" -}}
-{{- /* 物化订阅名列表（变量名去掉 _SUBSCRIPTION 后缀）：策略组生成统一消费，避免模板逻辑再复制一份 */ -}}
-{{- $subNames := list }}
-{{- range $sub := $subs }}
-{{- $kv := splitList "=" $sub }}
-{{- if ge (len $kv) 2 }}
-{{- $url := join "=" (rest $kv) }}
-{{- if and (ne (trim $url) "") (or (hasPrefix "http://" $url) (hasPrefix "https://" $url)) }}
-{{- $subNames = append $subNames (trimSuffix "_SUBSCRIPTION" (index $kv 0)) }}
-{{- end }}
-{{- end }}
-{{- end }}
 external-controller: "127.0.0.1:9090"
 external-ui: ./ui
 external-ui-name: metacubexd
@@ -227,82 +216,48 @@ proxy-providers:
 {{- end }}
 {{- end }}
 
-# 地区筛选（Filter* 锚定义）：共享片段，与 party-override.yaml.tmpl 同源
-{{ include "dot_config/clash-meta/.fragments/filters.part.yaml" }}
 ### 策略组
-# 顶层“🚀 节点选择”是全部规则的默认出口，成员 = 订阅级自动/手动组 + 地区自动/手动组 + DIRECT：
-#   - X - 自动选择（url-test）：与 provider 健康检查共用 gstatic 测试 URL，共享同一份测速结果，
-#     不产生额外探测流量；tolerance 100ms 抑制出口 IP 漂移
-#     面板上可对自动组固定优先节点（fixed）：固定节点存活时一直用它，故障自动回退延迟择优
-#   - X - 手动选择（select）：显式指定订阅或地区内的节点
-# 域名分流组（🤖 AI / ✈️ Telegram / 🎬 流媒体与下载）成员含全部订阅组与地区组，
-# 可按网站指定出口（如“🇯🇵 日本 - 自动选择”）；信息类假节点已在 provider 层 exclude-filter 剔除
-# BOF 组默认直连（投稿来源须为住宅 IP），成员单独定义，可按需切到订阅或地区节点
+# 顶层“🚀 节点选择”是全部规则的默认出口：include-all 平铺全部节点，不另设订阅级或地区分组。
+# 节点列表按订阅分段、段内保持订阅顺序，同一地区可能分散在多段，按地区找节点用面板的搜索或排序。
+#   - ⚡ 自动选择（url-test）：唯一的自动组，当普通成员。与 provider 健康检查共用 gstatic 测试 URL，
+#     共享同一份测速结果，不产生额外探测流量；tolerance 100ms 抑制出口 IP 漂移
+#     面板上可对它固定优先节点（fixed）：固定节点存活时一直用它，故障自动回退延迟择优
+#     它排在“🚀 节点选择”首位，没有历史选择时默认落它；手动选过节点后由 profile.store-selected 持久化
+# 域名分流组（🤖 AI / ✈️ Telegram / 🎬 流媒体与下载）默认随“🚀 节点选择”，可直接指定具体节点；
+# 信息类假节点已在 provider 层 exclude-filter 剔除
+# BOF 组默认直连（投稿来源须为住宅 IP），需要时可切到具体节点
 
-# 地区定义（名称 + emoji + 筛选 anchor）迁移至 .chezmoidata/clash-meta.yaml：
-# 主模板与 party 覆写壳模板共享同一份数据，新增地区只改数据文件
-{{- $regions := $.regions }}
-
-# 域名分流组成员（各分类组共用）：默认随“🚀 节点选择”，可单独指定订阅或地区出口
+# 域名分流组成员（各分类组共用）：proxies 列表里的项排在 include-all 引入的节点之前
 DomainGroupMembers: &DomainGroupMembers
   - 🚀 节点选择
-{{- range $name := $subNames }}
-  - ⚡ {{ $name }} - 自动选择
-  - ⚡ {{ $name }} - 手动选择
-{{- end }}
-{{- range $r := $regions }}
-  - {{ $r.emoji }} {{ $r.name }} - 自动选择
-  - {{ $r.emoji }} {{ $r.name }} - 手动选择
-{{- end }}
+  - ⚡ 自动选择
   - DIRECT
 
-# 顶层：选择订阅 / 地区 / 直连
+# 顶层：自动组、直连、全部节点
 proxy-groups:
   - name: 🚀 节点选择
     type: select
     proxies:
-{{- range $name := $subNames }}
-      - ⚡ {{ $name }} - 自动选择
-      - ⚡ {{ $name }} - 手动选择
-{{- end }}
-{{- range $r := $regions }}
-      - {{ $r.emoji }} {{ $r.name }} - 自动选择
-      - {{ $r.emoji }} {{ $r.name }} - 手动选择
-{{- end }}
+      - ⚡ 自动选择
       - DIRECT
+    include-all: true
 
-  # 订阅级自动/手动选择（use 精确引用各自订阅，不混入其它订阅节点）
-{{- range $name := $subNames }}
-  - { name: ⚡ {{ $name }} - 自动选择, type: url-test, use: [{{ $name }}], url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 100 }
-  - { name: ⚡ {{ $name }} - 手动选择, type: select, use: [{{ $name }}] }
-{{- end }}
+  # 唯一的自动组：与 provider 健康检查共用 gstatic URL，零额外测速
+  - { name: ⚡ 自动选择, type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 100 }
 
-  # 地区自动/手动选择（跨订阅汇入；自动组与 provider 健康检查共用 gstatic URL，零额外测速）
-{{- range $r := $regions }}
-  - { name: {{ $r.emoji }} {{ $r.name }} - 自动选择, type: url-test, include-all: true, filter: *{{ $r.filter }}, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 100 }
-  - { name: {{ $r.emoji }} {{ $r.name }} - 手动选择, type: select, include-all: true, filter: *{{ $r.filter }} }
-{{- end }}
-
-  # 域名分流组（默认随“🚀 节点选择”，可按网站单独指定订阅或地区出口）
-  # 定义在地区组之后：面板组顺序由配置定义顺序决定，保持“订阅源、地区、领域”三段
-  - { name: 🤖 AI, type: select, proxies: *DomainGroupMembers }
-  - { name: ✈️ Telegram, type: select, proxies: *DomainGroupMembers }
-  - { name: 🎬 流媒体与下载, type: select, proxies: *DomainGroupMembers }
-  # BOF 组首项 DIRECT 即默认出口：BOF 投稿要求住宅 IP 来源；
-  # 其余成员与域名分流组一致，需要时可在面板切到订阅或地区节点
+  # 域名分流组（默认随“🚀 节点选择”，可按网站单独指定具体节点）
+  # 面板组顺序由配置定义顺序决定，保持“顶层、自动、领域”的顺序
+  - { name: 🤖 AI, type: select, proxies: *DomainGroupMembers, include-all: true }
+  - { name: ✈️ Telegram, type: select, proxies: *DomainGroupMembers, include-all: true }
+  - { name: 🎬 流媒体与下载, type: select, proxies: *DomainGroupMembers, include-all: true }
+  # BOF 组首项 DIRECT 即默认出口：BOF 投稿要求住宅 IP 来源
   - name: 🎵 BOF
     type: select
     proxies:
       - DIRECT
       - 🚀 节点选择
-{{- range $name := $subNames }}
-      - ⚡ {{ $name }} - 自动选择
-      - ⚡ {{ $name }} - 手动选择
-{{- end }}
-{{- range $r := $regions }}
-      - {{ $r.emoji }} {{ $r.name }} - 自动选择
-      - {{ $r.emoji }} {{ $r.name }} - 手动选择
-{{- end }}
+      - ⚡ 自动选择
+    include-all: true
 
 ### 规则配置（锚定义与 rule-providers 为共享片段，party 覆写壳同源消费）
 {{ include "dot_config/clash-meta/.fragments/rule-providers.part.yaml" }}

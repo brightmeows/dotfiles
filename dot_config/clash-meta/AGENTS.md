@@ -32,12 +32,11 @@ tags: [mihomo, clash-meta, proxy, tun]
 
 ## 订阅注入：消费点必须同步
 
-订阅来自 `~/.env_self` 的 `*_SUBSCRIPTION` 变量。`config.yaml.tmpl` 开头用 `output` 提取为 `$subs`，并物化 `$subNames`（合法条目的变量名，供策略组生成消费）。下列位置共同消费订阅列表，改提取/过滤逻辑必须同步：
+订阅来自 `~/.env_self` 的 `*_SUBSCRIPTION` 变量。`config.yaml.tmpl` 开头用 `output` 提取为 `$subs`。下列位置共同消费订阅列表，改提取/过滤逻辑必须同步：
 
 | 位置 | 消费 | 作用 | 缺失的后果 |
 |---|---|---|---|
 | `proxy-providers` | `$subs` | 生成 provider 条目 | 无节点来源 |
-| `proxy-groups` | `$subNames` | 生成订阅级自动/手动组与“节点选择”成员 | 订阅组缺失，入口无订阅可选 |
 | `rules` 头部 `DOMAIN,host,DIRECT` | `$subs` | 订阅域名直连 | 连接死锁：下载订阅走 MATCH→节点→无节点 |
 | `dns.nameserver-policy` | `$subs` | 订阅域名用国内 DoH | DNS 死锁：解析境外 IP 触发 fallback→走节点→无节点 |
 
@@ -48,39 +47,39 @@ tags: [mihomo, clash-meta, proxy, tun]
 
 ## 策略组结构
 
-命名约定“emoji + 空格 + 对象 - 模式”：`⚡ <订阅名> - 自动选择`、`🇯🇵 日本 - 手动选择`；顶层为 `🚀 节点选择`，分流组为 `🤖 AI` / `✈️ Telegram` / `🎬 流媒体与下载` / `🎵 BOF`。
+策略组只按目标域名划分，节点池平铺，不设订阅级或地区分组。定义顺序即面板顺序，共 6 个组：
+`🚀 节点选择`、`⚡ 自动选择`、`🤖 AI`、`✈️ Telegram`、`🎬 流媒体与下载`、`🎵 BOF`。
 
-- `🚀 节点选择`（select，全部规则的默认出口）= 订阅组 ×4 + 地区组 ×14 + DIRECT（19 项）
-- 域名分流组（AI / Telegram / 流媒体与下载）共用 `&DomainGroupMembers` 锚（🚀 节点选择 + 全部订阅组 + 全部地区组 + DIRECT，20 项），
-  默认随“🚀 节点选择”，可按网站指定订阅或地区出口；分别承接 `ai_non_ip`、`telegram_*`、`stream_*` + `download_*` 规则
-- `🎵 BOF` 组单独定义成员，首项 DIRECT 为默认出口，承接 `bmsoffighters.net` 与 `manbow.nothing.sh`；
-  BOF 投稿来源必须是住宅 IP，故默认直连，需要时可从组内切到订阅或地区节点
+- `🚀 节点选择`（select，全部规则的默认出口）= `⚡ 自动选择` + DIRECT + `include-all` 平铺的全部节点
+- `⚡ 自动选择`（url-test）是唯一的自动组，当普通成员：排在 `🚀 节点选择` 首位，没有历史选择时默认落它，
+  手动选过节点后由 `profile.store-selected` 持久化
+- 域名分流组（AI / Telegram / 流媒体与下载）共用 `&DomainGroupMembers` 锚（🚀 节点选择 + ⚡ 自动选择 + DIRECT），
+  加 `include-all` 后可直接选具体节点；默认随 `🚀 节点选择`，分别承接 `ai_non_ip`、`telegram_*`、`stream_*` + `download_*` 规则
+- `🎵 BOF` 组首项 DIRECT 为默认出口，承接 `bmsoffighters.net` 与 `manbow.nothing.sh`；BOF 投稿来源必须是住宅 IP，故默认直连
+- `proxies` 列表里的项排在 `include-all` 引入的节点之前，首项即默认出口；订阅节点按订阅分段、段内保持订阅顺序，
+  `include-all` 不按名称重排（文档写的“按名称排序”对订阅节点不成立）
 - 组名出现在 `rules` 出口与 `DomainGroupMembers` 锚（BOF 组不在锚内），改名须全量同步（grep 无 emoji 的旧名确认零残留）
 
 维护约定：
 
-- 地区列表在 `.chezmoidata/clash-meta.yaml`（仓库根，模板变量 `$.regions`）一处定义，主配置与覆写壳的双模板循环共享；新增地区只改数据文件，正则锚在 `.fragments/filters.part.yaml` 同步
-- 面板组顺序 = 配置里 `proxy-groups` 的定义顺序（metacubexd 以 `GLOBAL.all` 为索引排序）：保持“订阅源、地区、领域”三段，新增组按归属插到对应段内
-- 订阅级组用 `use: [<订阅名>]` 精确引用各自 provider；地区组用 `include-all + filter` 跨订阅汇入
+- 面板组顺序 = 配置里 `proxy-groups` 的定义顺序（metacubexd 以 `GLOBAL.all` 为索引排序），新增组按归属插到对应位置
 - 自动组 `url` 必须与 provider 健康检查 URL 一致（gstatic）：相同 URL 共享测速、不注册额外检查任务；改成其它 URL 会让每轮健康检查对同批节点多测一遍
 - 信息类假节点在 provider 层 `exclude-filter` 剔除（`剩余|到期|过期|重置|官网|订阅`）：改词表前先拉 `/providers/proxies` 的真实节点名做命中验证，确认零误伤（真实节点名含“下载”“流媒体”等字样，勿进词表）
-- “韩国”“其它”两个池在当前订阅里无匹配节点，组回退为 COMPATIBLE 占位（直连语义），属预期行为
+- 不要用真实订阅起独立实例做验证：每起一次都会重新拉取全部订阅，有触发机场风控的风险；结构与规则验证用假节点，订阅相关的验证走部署后的主实例
 
 ## 共享事实源与覆写壳
 
-规则主体与地区数据由主配置和覆写壳两个消费点共享，改动必须保双端同步：
+规则主体由主配置和覆写壳两个消费点共享，改动必须保双端同步：
 
 | 事实源 | 消费点 |
 |---|---|
-| `.chezmoidata/clash-meta.yaml`（仓库根，`$.regions`） | 双模板的地区组循环与成员列表 |
-| `.fragments/filters.part.yaml`（Filter* 锚定义） | 双模板 include |
 | `.fragments/rule-providers.part.yaml`（RuleSet* 锚 + providers） | 双模板 include |
 | `.fragments/rules.part.yaml`（静态规则行，两空格缩进文本碎片） | 双模板 include 拼进 `rules:` |
-| `party-override.yaml.tmpl`（壳版组结构） | `gen-party-override.sh` 渲染 → `party-override.yaml`（生成物进仓库） |
+| `party-override.yaml.tmpl`（覆写壳，组结构与主配置一致） | `gen-party-override.sh` 渲染 → `party-override.yaml`（生成物进仓库） |
 
-- 壳的必要差异仅一处：组结构无订阅级组（party 侧订阅 URL 未知，include-all 地区组覆盖选节点）；组名、地区组字段、规则行与主配置逐字段同源
+- 组结构段在两个模板里各写一份且逐字段一致：改组时两边同改，验证是比较两边渲染产物的 `proxy-groups`
 - 壳不含 dns / tun / sniffer / 订阅注入：本机强耦合段，且客户端接管配置优先级高于覆写
-- 改片段或地区数据后跑 `bash dot_config/clash-meta/gen-party-override.sh` 重新生成；忘跑会被 pre-commit 的 `--check` 拦下
+- 改片段或组结构后跑 `bash dot_config/clash-meta/gen-party-override.sh` 重新生成；忘跑会被 pre-commit 的 `--check` 拦下
 - `.fragments/` 与生成物在 `.oxfmtrc.jsonc` 排除格式化（碎片非完整 yaml，格式化会破坏缩进）；模板与生成物在 `.chezmoiignore` 排除部署（两源条目映射同一目标，chezmoi 报 inconsistent state）
 - raw 分发地址、导入姿势与验证命令见 [docs/party-override.md](docs/party-override.md)
 
@@ -91,12 +90,12 @@ tags: [mihomo, clash-meta, proxy, tun]
 url-test / fallback 组支持 fixed（固定优先节点）：`PUT /proxies/{组名}` body `{"name":"节点名"}` 固定；
 `DELETE /proxies/{组名}` 清除；对组做延迟测试（`GET /group/{组名}/delay`）也会清除 fixed。
 fixed 节点存活时一直使用（不比较延迟），不存活时回退正常逻辑，恢复后自动切回；随 `profile.store-selected` 持久化在 cache.db，重启保留。
-fixed 是组级共享状态：对“🇯🇵 日本 - 自动选择”固定会同时影响所有引用它的组（“🚀 节点选择”与各分类组）。
+fixed 是组级共享状态：对 `⚡ 自动选择` 固定会同时影响所有选中它的组（`🚀 节点选择` 与各分类组）。删组重建会让 fixed 丢失，迁移时对新组重新 `PUT`。
 
 ### 测速机制：url-test 为何不增加探测流量
 
 mihomo 无 ICMP 测速，组延迟与 provider 健康检查都是 HTTP GET 到 `url`（gstatic），数值含 TCP/TLS 握手。
-`use: [provider]` 的组不自行调度测速：创建时把组 `url` 注册给 provider 健康检查（与 provider URL 相同则忽略，不同则每轮多测一套并按组 filter 限定成员）。
+`include-all` 的自动组不自行调度测速：创建时把组 `url` 注册给各 provider 的健康检查（与 provider URL 相同则忽略，不同则每轮多测一套）。
 provider 每 `interval` 全量测速，`lazy: true`（默认）时一个周期内无流量经过则跳过；`tolerance` 只影响切换频率、不减少探测。
 
 ### 抓取 yaml 参考必须 curl，禁用 web_fetch
@@ -203,8 +202,8 @@ mihomo -t -d /tmp -f ~/.config/clash-meta/config.yaml
 CFG=$(python3 -c 'import json;print(json.dumps(open("/var/home/brightmeows/.config/clash-meta/config.yaml").read()))')
 curl -X PUT 'http://127.0.0.1:9090/configs?force=true' -d "{\"payload\":$CFG}"
 
-# 3. 验证地区组节点就位
-curl -s http://127.0.0.1:9090/proxies | python3 -c "import json,sys;d=json.load(sys.stdin)['proxies'];print('🇭🇰',len(d['香港 - 手动选择']['all']),'🇯🇵',len(d['日本 - 手动选择']['all']))"
+# 3. 验证节点池平铺就位（成员数 = 自动组 + DIRECT + 全部节点）
+curl -s http://127.0.0.1:9090/proxies | jq '.proxies["🚀 节点选择"].all | length'
 ```
 
 `PUT /configs` 的 `path` 模式只接受 `/var/lib/clash-meta` 下路径（mihomo 安全限制），验证时必须用 `payload` 传内容。
@@ -219,13 +218,13 @@ curl -s http://127.0.0.1:9090/proxies | python3 -c "import json,sys;d=json.load(
 4. payload 热加载 + `/proxies` 验证节点
 5. `sudo bash ~/.config/clash-meta/deploy.sh`（持久化到 `/etc`）
 
-**完成标准**：`mihomo -t` 退出码 0 + 地区策略组有节点 + 外部连接（`curl https://www.google.com`）HTTP 200。
+**完成标准**：`mihomo -t` 退出码 0 + `🚀 节点选择` 成员数多于 2（节点已平铺进来）+ 外部连接（`curl https://www.google.com`）HTTP 200。
 
 ## 边界
 
 ### Always
 
-- 改订阅注入逻辑时，同步 `$subs` / `$subNames` 的全部消费点（proxy-providers / proxy-groups / rules DIRECT / nameserver-policy）
+- 改订阅注入逻辑时，同步 `$subs` 的全部消费点（proxy-providers / rules DIRECT / nameserver-policy）
 - 静态主体改动后跑 `mihomo -t`
 - 抓远程 yaml 用 `curl`，不用 web_fetch
 

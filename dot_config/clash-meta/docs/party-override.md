@@ -7,16 +7,14 @@
 
 | 事实源 | 内容 | 消费点 |
 |---|---|---|
-| `.chezmoidata/clash-meta.yaml`（仓库根） | 地区列表（name / emoji / filter 锚名） | 主模板 + 壳模板，模板变量 `$.regions` |
-| `dot_config/clash-meta/.fragments/filters.part.yaml` | Filter* 地区正则锚定义 | 双模板 include |
 | `dot_config/clash-meta/.fragments/rule-providers.part.yaml` | RuleSet* 锚 + rule-providers（sukkaw ruleset） | 双模板 include |
 | `dot_config/clash-meta/.fragments/rules.part.yaml` | 静态规则行（SSH/RustDesk/BOF 直连 + RULE-SET 分流 + MATCH） | 双模板 include（两空格缩进文本碎片，拼进 `rules:` 列表） |
-| `dot_config/clash-meta/party-override.yaml.tmpl` | 壳版组结构（顶层 / 地区 / 分流 / BOF） | `gen-party-override.sh` 渲染 |
+| `dot_config/clash-meta/party-override.yaml.tmpl` | 覆写壳：组结构（顶层 / 自动 / 分流 / BOF）加共享片段 include | `gen-party-override.sh` 渲染 |
 | `dot_config/clash-meta/party-override.yaml` | 生成物，进仓库 | GitHub raw URL 分发 |
 
-改动流向：改地区加节点池只动 chezmoidata；改规则集或规则行只动对应片段；改完跑 `gen-party-override.sh` 重新生成壳。pre-commit 在相关文件被暂存时运行 `gen-party-override.sh --check`，忘跑生成会被拦下。
+改动流向：改规则集或规则行只动对应片段；改组结构要同改两个模板；改完跑 `gen-party-override.sh` 重新生成壳。pre-commit 在相关文件被暂存时运行 `gen-party-override.sh --check`，忘跑生成会被拦下。
 
-`.fragments/` 与 `party-override.yaml` 在 `.oxfmtrc.jsonc` 排除格式化：前者是缩进敏感的文本碎片（不是完整 yaml 文档，格式化会破坏 include 拼接），后者是生成物（格式化即与模板漂移）。模板与生成物同时在 `.chezmoiignore` 排除部署——两个源条目映射同一目标路径，chezmoi 会报 inconsistent state。
+`.fragments/` 与 `party-override.yaml` 在 `.oxfmtrc.jsonc` 排除格式化：前者是缩进敏感的文本碎片（不是完整 yaml 文档，格式化会破坏 include 拼接），后者是生成物（格式化即与模板漂移）。模板与生成物同时在 `.chezmoiignore` 排除部署，因为两个源条目映射同一目标路径，chezmoi 会报 inconsistent state。
 
 ## 壳与主配置的边界
 
@@ -25,11 +23,10 @@
 | 不进壳的内容 | 理由 |
 |---|---|
 | dns / tun / sniffer | 本机强耦合（systemd-resolved 抢 53、firewalld/ufw 回注、respect-rules 双死锁），且 Party / Verge 的接管配置优先级高于覆写，写了也会被打架 |
-| 订阅级组（`⚡ X - 自动/手动选择`） | 壳侧订阅 URL 未知，组名无法静态化；`include-all` 地区组已覆盖选节点需求 |
 | 订阅域名直连规则与 `nameserver-policy` | 消费 `~/.env_self` 的模板动态内容，且属于主配置的订阅死锁防御 |
 | proxy-providers / NodeParam | 订阅注入是主配置专属逻辑，客户端有自己的订阅管理 |
 
-壳版组结构的必要差异只有一处：`DomainGroupMembers` 锚与顶层组成员不含订阅级组。其余（组名、地区组字段、规则行）与主配置逐字段同源，由 `gen-party-override.sh` 生成时保证。
+组结构段在两个模板里各写一份，`DomainGroupMembers` 锚、组名、组成员、规则行与主配置逐字段一致。改组时两边同改，验证方法是比较两边渲染产物的 `proxy-groups`。
 
 ## 分发与导入
 
@@ -72,3 +69,4 @@ bash dot_config/clash-meta/gen-party-override.sh --check
 - **chezmoidata + 双模板 + 生成脚本**：复用仓库 gen-models 的“单一源 + 生成物进仓库 + pre-commit --check”既有模式；漂移面压到组循环代码本身（数据与规则全部单源）。
 - **generate 物进仓库而非 chezmoi 渲染分发**：Party 从 GitHub raw 拉取，渲染产物落 `$HOME` 不进 git，无法满足分发；生成物路径与 tmpl 的渲染目标冲突时，以 ignore 排除部署解决。
 - **BOF 组随壳分发**：规则行同源原则，组不进则 `bmsoffighters.net` 规则悬空；默认 DIRECT 对其他设备无害。
+- **2026-12-22 移除地区数据与订阅级组，组结构两边对齐**：地区正则方案要同步维护数据文件与正则锚，已有地区漏收节点；订阅级组名依赖订阅，壳侧无法同构。节点池改为 `include-all` 平铺后两边组结构一致，`.chezmoidata/clash-meta.yaml` 与 `filters.part.yaml` 随之删除。

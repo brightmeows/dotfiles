@@ -7,14 +7,14 @@
 | 文件 | 归属 | 职责 |
 |---|---|---|
 | `config.yaml.tmpl` | chezmoi 模板 | 渲染为 `~/.config/clash-meta/config.yaml`，含订阅注入逻辑 |
-| `.fragments/` | 共享片段（不部署） | 规则主体（地区筛选 / rule-providers / 静态规则行），双模板 include |
-| `party-override.yaml.tmpl` | 壳模板（不部署） | Clash Party / Verge Rev 覆写壳，与主配置共享片段与地区数据 |
+| `.fragments/` | 共享片段（不部署） | 规则主体（rule-providers / 静态规则行），双模板 include |
+| `party-override.yaml.tmpl` | 壳模板（不部署） | Clash Party / Verge Rev 覆写壳，组结构与主配置一致，共享规则片段 |
 | `party-override.yaml` | 生成物（进仓库，不部署） | 壳生成产物，GitHub raw URL 供其他设备导入 |
 | `gen-party-override.sh` | 仓库内脚本（不部署） | 渲染壳模板 → 生成物；`--check` 供 pre-commit 校验 |
 | `deploy.sh` | 手动 sudo 脚本 | 把渲染产物搬运到 `/etc/clash-meta/` 并重载服务 |
 | `README.md` | 文档 | 本文件 |
 
-模板源文件不含订阅明文，可安全进 git；渲染产物含明文订阅 URL，仅落在 `$HOME`，不进 git。地区列表在仓库根 `.chezmoidata/clash-meta.yaml`，机制与导入方法见 [docs/party-override.md](docs/party-override.md)。
+模板源文件不含订阅明文，可安全进 git；渲染产物含明文订阅 URL，仅落在 `$HOME`，不进 git。覆写壳的机制与导入方法见 [docs/party-override.md](docs/party-override.md)。
 
 ## 订阅管理
 
@@ -32,21 +32,22 @@ PEIQIANJICHANG_SUBSCRIPTION=   # 空值会被自动跳过
 - provider 名 = 变量名去掉 `_SUBSCRIPTION` 后缀（如 `AKKCLOUD`、`AKKCLOUD_VLESS`）
 - 节点缓存路径 = `./proxy_provider/<name 小写>.yaml`（相对 mihomo 工作目录 `/var/lib/clash-meta`）
 - 信息类假节点（“剩余流量：xxx”“套餐到期：xxx”等）由 provider 层 `exclude-filter` 统一剔除，不出现在任何策略组
-- `proxy-groups` 无需手动改：订阅级自动/手动组按订阅名自动生成，地区组用 `include-all: true` + 地区正则 filter 自动汇入全部 provider 节点
+- `proxy-groups` 无需手动改：各组的节点池用 `include-all: true` 自动汇入全部 provider 节点
 
 ## 策略组与节点选择
 
-“🚀 节点选择”是全部规则的默认出口，成员分三类（共 19 项）：
+策略组只按目标域名划分，节点池平铺，不设订阅级或地区分组，共 6 个组：
 
-| 成员 | 类型 | 说明 |
+| 组 | 类型 | 说明 |
 |---|---|---|
-| `⚡ <订阅名> - 自动选择` | url-test | 订阅内延迟最低的节点（tolerance 100ms 抑制切换抖动）；与 provider 健康检查共用 gstatic 测试 URL，不产生额外探测流量 |
-| `⚡ <订阅名> - 手动选择` | select | 显式指定该订阅内的节点 |
-| `<旗帜> <地区> - 自动选择` / `<旗帜> <地区> - 手动选择` | url-test / select | 跨订阅按地区汇入（🇭🇰 香港 / 🇹🇼 台湾 / 🇰🇷 韩国 / 🇯🇵 日本 / 🇸🇬 新加坡 / 🇺🇸 美国 / 🌐 其它） |
+| `🚀 节点选择` | select | 全部规则的默认出口：`⚡ 自动选择`、DIRECT，加 `include-all` 平铺的全部节点 |
+| `⚡ 自动选择` | url-test | 唯一的自动组，全部节点里延迟最低者（tolerance 100ms 抑制切换抖动）；与 provider 健康检查共用 gstatic 测试 URL，不产生额外探测流量 |
+| `🤖 AI`、`✈️ Telegram`、`🎬 流媒体与下载` | select | 域名分流组，默认跟随 `🚀 节点选择`，可直接指定具体节点 |
+| `🎵 BOF` | select | 首项 DIRECT 作默认出口，承接 BOF 会场与 manbow 谱面站 |
 
-**固定优先节点（fixed）**：在面板（metacubexd）对任意自动组点选某个节点即固定，固定节点存活期间一直使用，故障自动回退延迟择优，恢复后自动切回；再点一次或对组执行测速可解除。选择随 `profile.store-selected` 持久化，重启保留。fixed 是组级共享状态：对“🇯🇵 日本 - 自动选择”固定会同时影响引用它的组。
+没有历史选择时 `🚀 节点选择` 默认落 `⚡ 自动选择`，手动选过节点后选择随 `profile.store-selected` 持久化。节点列表按订阅分段、段内保持订阅顺序，同一地区可能分散在多段，按地区找节点用面板的搜索或排序。
 
-域名分流组（`🤖 AI`、`✈️ Telegram`、`🎬 流媒体与下载`）成员含全部订阅组与地区组（20 项），默认跟随“🚀 节点选择”，可按网站单独指定出口（如“🇯🇵 日本 - 自动选择”）；`🎵 BOF` 组单独定义成员，首项 DIRECT 作默认出口，承接 BOF 会场与 manbow 谱面站。对应规则集见 `config.yaml.tmpl` 的 `rules` 段。
+**固定优先节点（fixed）**：在面板（metacubexd）对 `⚡ 自动选择` 点选某个节点即固定，固定节点存活期间一直使用，故障自动回退延迟择优，恢复后自动切回；再点一次或对组执行测速可解除。fixed 是组级共享状态，会影响所有选中 `⚡ 自动选择` 的组。对应规则集见 `.fragments/rules.part.yaml`。
 
 ## 部署步骤
 
@@ -73,7 +74,7 @@ chezmoi apply       # 渲染
 sudo bash ~/.config/clash-meta/deploy.sh   # 部署 + 重载
 ```
 
-改规则主体（`.fragments/` 片段）或地区数据（`.chezmoidata/clash-meta.yaml`）后，需重新生成覆写壳并提交：
+改规则主体（`.fragments/` 片段）或任一模板的策略组后，需重新生成覆写壳并提交：
 
 ```bash
 bash dot_config/clash-meta/gen-party-override.sh   # 重新生成 party-override.yaml
