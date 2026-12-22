@@ -115,7 +115,7 @@ curl -sL <raw URL> -o /tmp/ref.yaml
 
 `geo-update-interval` 单位为小时（v1.19.35 实测）。更新器以数据目录里第一个存在的库文件的修改时间为基准，
 只刷新配置实际启用的库：本配置即 fallback-filter 用到的 `geoip.metadb` 与规则集 `IP-ASN` 规则用到的 `ASN.mmdb`，
-下载走直连。ASN 在规则集加载后才启用，启动当轮只刷新 geoip，之后每轮两个都刷新。`GeoSite.dat` 未启用就不会被更新，
+下载走直连，间隔改为 24 后的首次部署实测两库在重启后 2 秒内先后刷新。`GeoSite.dat` 未启用就不会被更新，
 向数据目录预置它不会改变更新器行为。更新成功没有日志，验证看文件修改时间。
 
 ### DNS 双死锁（respect-rules + fallback）
