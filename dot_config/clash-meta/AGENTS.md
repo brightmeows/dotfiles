@@ -109,9 +109,9 @@ curl -sL <raw URL> -o /tmp/ref.yaml
 
 ### DNS 双死锁（respect-rules + fallback）
 
-`respect-rules: true` 让 DNS 按域名匹配的规则选 nameserver；`fallback`（境外 DoH）需走节点。节点未就绪时（启动期、订阅失效），**解析到境外 IP 的域名全部超时**——包括订阅域名本身，形成“下不到订阅→无节点→解析更下不到”的死循环。
+`respect-rules: true` 让 DNS 按域名匹配的规则选 nameserver；`fallback`（境外 DoH）需走节点。节点未就绪时（启动期、订阅失效），**解析到境外 IP 的域名全部超时**，包括订阅域名本身，形成“下不到订阅→无节点→解析更下不到”的死循环。
 
-**死锁面控制**：`nameserver` 仅含国内 DoH（alidns / doh.pub），不放境外 DoH（如 cloudflare）——境外 DNS 全放 `fallback`。避免 `nameserver` 中的境外 DoH 服务端域名在 respect-rules 下同样需走节点才能解析，把死锁面从订阅域名扩到所有经该 DoH 解析的域名。
+**死锁面控制**：`nameserver` 仅含国内 DoH（alidns / doh.pub），不放境外 DoH（如 cloudflare），境外 DNS 全放 `fallback`。避免 `nameserver` 中的境外 DoH 服务端域名在 respect-rules 下同样需走节点才能解析，把死锁面从订阅域名扩到所有经该 DoH 解析的域名。
 
 订阅域名靠 `nameserver-policy` 绕过 fallback 打破。改 `dns` 全局策略前务必理解此耦合。
 
@@ -126,7 +126,7 @@ curl -sL <raw URL> -o /tmp/ref.yaml
 
 `tun.auto-redirect: true` 用 nftables 在 output 链重定向本机出站流量到 tun（mihomo 1.19.5+，文档标“比 auto-route 快”）。
 **Fedora firewalld 默认 nftables backend**，auto-redirect 创建规则时与之冲突，netlink 返回 EEXIST（`file exists`），
-mihomo 报 `Start TUN listening error: auto redirect: ...`，tun 接口**从未创建**、流量全走直连——
+mihomo 报 `Start TUN listening error: auto redirect: ...`，tun 接口**从未创建**、流量全走直连，
 但 mihomo 进程仍 active，极具迷惑性。
 
 桌面单机透明代理**不需要 auto-redirect**：`auto-route`（路由表 2022 + ip rule fwmark）已足够把本机流量导入 tun，
@@ -141,20 +141,20 @@ sing-tun `stack: system`/`mixed` 的 TCP 是 NAT 模式：tun 读到 SYN 后改�
 conntrack NEW 过 netfilter INPUT 链；ufw（本机 Arch 是 ufw/iptables-nft，非 Fedora firewalld）
 INPUT 默认拒绝，目的为 LOCAL 的包经 `ufw-after-input → ufw-skip-to-policy-input` 丢弃：SYN 到不了内核
 监听 → 无 SYN-ACK → 全部 TCP 静默死亡（境内直连也死），`/connections` 无连接、无日志。UDP 不过此
-路径（system 栈 UDP 直通写回、mixed 栈 UDP 走 gvisor），ICMP 同样用户态应答——故障面精确限定在 TCP。
+路径（system 栈 UDP 直通写回、mixed 栈 UDP 走 gvisor），ICMP 同样用户态应答，故障面精确限定在 TCP。
 
 单变量实验闭环（内核 7.1.9）：mixed 栈下 `ufw allow in on mihomo` → TCP 立即复活；
 `ufw delete` → 复死。官方 wiki 亦明示“开启防火墙则 system/mixed 不可用需放行”。
 
 本机决策：`stack: system` + deploy.sh 自动放行（ufw 分支 `allow in on mihomo`，幂等、持久化于
 `/etc/ufw/user.rules`；firewalld 机器走 trusted zone 分支），部署后自动 curl 验证数据路径。
-**勿绕过 deploy.sh 改防火墙或换防火墙**——放行缺失即静默复发。诊断：TCP 全死（境内直连也死）+
+**勿绕过 deploy.sh 改防火墙或换防火墙**，放行缺失即静默复发。诊断：TCP 全死（境内直连也死）+
 `pkexec nft list chain ip filter ufw-skip-to-policy-input` 计数随探测增长即中招。
 
 ### payload 热加载重建 tun 有竞态（device or resource busy）
 
 `PUT /configs?force=true` 会重建 tun 设备，实测偶发 `Start TUN listening error: configure tun
-interface: device or resource busy`——tun 消失、流量走直连，且用直连探测会得到“正常”假象（境内直连
+interface: device or resource busy`，tun 消失、流量走直连，且用直连探测会得到“正常”假象（境内直连
 本就通）。需要验证 tun 行为时先 `PUT` 一份 `tun.enable: false` 的配置卸载，再 `PUT` 目标配置；
 或直接 `systemctl restart`。部署一律走 deploy.sh（systemctl restart），不受此影响。
 
@@ -176,13 +176,13 @@ Omarchy mask 了 wait-online，`After=network-online.target` 无效。本机在
 
 ### external-controller 端口与 external-ui serve 启动时绑定
 
-`external-controller` 监听端口与 `external-ui` 的 HTTP serve 在 mihomo 启动时绑定。payload 热加载（`PUT /configs`）不重新绑定端口、不重新注册 ui serve——改这两项后必须 `deploy.sh` 重启验证。
+`external-controller` 监听端口与 `external-ui` 的 HTTP serve 在 mihomo 启动时绑定。payload 热加载（`PUT /configs`）不重新绑定端口、不重新注册 ui serve，改这两项后必须 `deploy.sh` 重启验证。
 
 ### 本地面板访问（clash.localhost）
 
 面板用 `http://clash.localhost:9090/ui/metacubexd/`（`external-ui-name` 决定子路径）。
 `external-controller` 监听 9090（与 metacubexd 默认后端一致，免手动填后端）。
-**不要用 mihomo `hosts` 做本地域名**——实测其对 DNS 查询的拦截不可靠（自定义 TLD 查询返回 NXDOMAIN），`.localhost` 走浏览器原生解析绕过此问题。
+**不要用 mihomo `hosts` 做本地域名**，实测其对 DNS 查询的拦截不可靠（自定义 TLD 查询返回 NXDOMAIN），`.localhost` 走浏览器原生解析绕过此问题。
 
 ### 配置校验与热加载（无需 sudo 的验证闭环）
 
@@ -222,8 +222,8 @@ curl -s http://127.0.0.1:9090/proxies | python3 -c "import json,sys;d=json.load(
 
 ### Ask First
 
-- 改 `dns` 全局策略（respect-rules / fallback / enhanced-mode）——死锁敏感
-- 改 `tun` 段（auto-redirect / dns-hijack）——影响全局路由与 DNS 劫持
+- 改 `dns` 全局策略（respect-rules / fallback / enhanced-mode），死锁敏感
+- 改 `tun` 段（auto-redirect / dns-hijack），影响全局路由与 DNS 劫持
 
 ### Never
 
