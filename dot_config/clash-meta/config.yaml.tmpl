@@ -46,7 +46,9 @@ profile:
   store-cache: true  # 持久化节点延迟测试结果，重启免重新探测
 
 geo-auto-update: true
-geo-update-interval: 86400  # GeoIP/GeoSite 库每日更新一次足够，原 240(4h) 过于频繁徒增后台流量
+# 单位为小时，原值 86400 约合近十年不更新。更新器只刷新配置实际启用的库：fallback-filter 用到的
+# geoip.metadb 与规则集 IP-ASN 规则用到的 ASN.mmdb，下载走直连不耗机场流量；GeoSite 未启用，不会被下载
+geo-update-interval: 24
 geox-url:
   geoip: "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
   geosite: "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"

@@ -107,6 +107,13 @@ provider 每 `interval` 全量测速，`lazy: true`（默认）时一个周期�
 curl -sL <raw URL> -o /tmp/ref.yaml
 ```
 
+### geo 库自动更新只刷新已启用的库
+
+`geo-update-interval` 单位为小时（v1.19.35 实测）。更新器以数据目录里第一个存在的库文件的修改时间为基准，
+只刷新配置实际启用的库：本配置即 fallback-filter 用到的 `geoip.metadb` 与规则集 `IP-ASN` 规则用到的 `ASN.mmdb`，
+下载走直连。ASN 在规则集加载后才启用，启动当轮只刷新 geoip，之后每轮两个都刷新。`GeoSite.dat` 未启用就不会被更新，
+向数据目录预置它不会改变更新器行为。更新成功没有日志，验证看文件修改时间。
+
 ### DNS 双死锁（respect-rules + fallback）
 
 `respect-rules: true` 让 DNS 按域名匹配的规则选 nameserver；`fallback`（境外 DoH）需走节点。节点未就绪时（启动期、订阅失效），**解析到境外 IP 的域名全部超时**，包括订阅域名本身，形成“下不到订阅→无节点→解析更下不到”的死循环。
