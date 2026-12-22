@@ -171,7 +171,9 @@ interface: device or resource busy`，tun 消失、流量走直连，且用直�
 
 Arch 上 mihomo 早于 NM 的 DHCP 约 3s，开机刷 `default interface lost` + `no such device`（monitor 自愈）。
 Omarchy mask 了 wait-online，`After=network-online.target` 无效。本机在
-`/etc/systemd/system/mihomo.service.d/override.conf` 用 ExecStartPre 等默认路由（最长 30s 超时放行）；
+`/etc/systemd/system/mihomo.service.d/override.conf` 用 `ExecStart` 包装等 IPv4 或 IPv6 默认路由（最长 30s 超时放行）。
+不要改回 `ExecStartPre`：`mihomo.service` 被 `multi-user.target` Wants，target 隐式等待会阻塞 `multi-user.target`，
+拖后 `After=multi-user.target` 的 `power-profiles-daemon`，`omarchy-shell` 的 battery 服务等 PowerProfiles 的 D-Bus 激活卡满 25s。
 机器本地配置不入仓库，换机部署需重建（内容见 README 开机竞态节）。
 
 ### external-controller 端口与 external-ui serve 启动时绑定

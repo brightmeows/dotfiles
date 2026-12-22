@@ -176,10 +176,15 @@ Omarchy mask 了 wait-online，unit 的 `After=network-online.target` 形同虚�
 
 ```ini
 [Service]
-ExecStartPre=/usr/bin/sh -c 'i=0; while [ -z "$(ip route show default)" ] && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done'
+ExecStart=
+ExecStart=/usr/bin/sh -c 'i=0; while [ -z "$(ip route show default; ip -6 route show default)" ] && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done; exec /usr/bin/mihomo -d /etc/mihomo'
 ```
 
-最长等 30s，超时照常启动（mihomo 自身 monitor 会自愈兑底）。
+等待不能放在 `ExecStartPre`：`mihomo.service` 被 `multi-user.target` Wants，target 会隐式等它启动完成，
+最长 30s 的等待会阻塞 `multi-user.target`，连带推迟 `After=multi-user.target` 的 `power-profiles-daemon.service`；
+`omarchy-shell` 的 battery 服务初始化 PowerProfiles 时等 D-Bus 激活，卡满 25s 默认超时，表现为开机后二三十秒卡住。
+放进 `ExecStart` 包装后，`Type=simple` 在包装进程启动时即把服务标记为 active，`multi-user.target` 不再被阻塞；
+包装内 IPv4 或 IPv6 任一默认路由就绪即启动 mihomo，最长等 30s，超时照常启动并靠 mihomo 自身 monitor 兜底。
 
 ### SELinux
 
