@@ -132,6 +132,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 - 编辑后运行 `pnpm check` 确保格式、lint 与单测通过
 - 用 `chezmoi diff` 预览变更后再 apply
 - 修改配置文件源文件后运行 `chezmoi apply` 同步
+- 在默认 umask 0022 下执行 `chezmoi apply`：`chezmoi.toml` 里固定的 `umask` 只管已存在的目标，严格 umask 的进程里新建的目录仍会落成 700
 
 ### Ask First
 

@@ -2,6 +2,13 @@
 # 不用 symlink 模式：fcitx5 等运行时会回写自身配置文件，symlink 会让回写穿透到仓库源文件。
 mode = "file"
 
+# 固定 chezmoi 计算目标权限所用的 umask。默认它跟随进程 umask，umask 077 的进程里 apply 会把已存在的托管文件与目录
+# 收紧成 600 与 700（实测一次全量 apply 收紧了 156 个条目），本机默认 umask 是 0022。它只管已存在的目标，
+# 严格 umask 的进程里新建的目录仍会落成 700，下次 apply 自行修正。Windows 未验证，不渲染。
+{{ if ne .chezmoi.os "windows" -}}
+umask = 0o22
+{{- end }}
+
 {{ if and (eq .chezmoi.os "windows") (lookPath "bash") -}}
 [interpreters]
 sh = { command = {{ lookPath "bash" | toJson }} }
