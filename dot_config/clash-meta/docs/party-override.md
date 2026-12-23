@@ -9,6 +9,7 @@
 |---|---|---|
 | `dot_config/clash-meta/.fragments/rule-providers.part.yaml` | RuleSet* 锚 + rule-providers（sukkaw ruleset） | 双模板 include |
 | `dot_config/clash-meta/.fragments/rules.part.yaml` | 静态规则行（SSH/RustDesk/BOF 直连 + Steam 两组分流 + RULE-SET 分流 + MATCH） | 双模板 include（两空格缩进文本碎片，拼进 `rules:` 列表） |
+| `dot_config/clash-meta/.fragments/dns-upstreams.part.yaml` | 公共 DNS 上游（`default-nameserver`、`nameserver`、`proxy-server-nameserver`） | 主模板 include（两空格缩进文本碎片，拼进 `dns:` 映射） |
 | `dot_config/clash-meta/party-override.yaml.tmpl` | 覆写壳：组结构（顶层 / 自动 / 分流 / Steam / BOF）加共享片段 include | `gen-party-override.sh` 渲染 |
 | `dot_config/clash-meta/party-override.yaml` | 生成物，进仓库 | GitHub raw URL 分发 |
 

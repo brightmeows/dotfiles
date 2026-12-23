@@ -75,22 +75,11 @@ dns:
     - "+.codeberg.org"
     - "+.gitlab.com"
     - "+.gitlab-static.net"
-  default-nameserver:
-    - 114.114.114.114
-    - 223.5.5.5
-    - 119.29.29.29
-    - 180.76.76.76
   use-hosts: true
   use-system-hosts: true
-  nameserver:
-    - https://dns.alidns.com/dns-query
-    - https://doh.pub/dns-query
-    # 不放境外 DoH：respect-rules 下解析 DoH 服务端域名本身要走 rules→节点，启动期/节点故障时扩大死锁面
-    # 境外 DNS 全部放 fallback，由 fallback-filter 判定污染后兜底（与官方 DNS 文档示例结构一致）
+  # 公共 DNS 上游为共享片段，与 party 覆写壳同源；解析策略键留在本模板
+{{ include "dot_config/clash-meta/.fragments/dns-upstreams.part.yaml" }}
   respect-rules: true
-  proxy-server-nameserver:
-    - https://dns.alidns.com/dns-query
-    - https://doh.pub/dns-query
   fallback:
     - https://dns.google/dns-query
     - https://dns.twnic.tw/dns-query

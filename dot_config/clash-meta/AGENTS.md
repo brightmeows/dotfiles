@@ -80,6 +80,7 @@ tags: [mihomo, clash-meta, proxy, tun]
 |---|---|
 | `.fragments/rule-providers.part.yaml`（RuleSet* 锚 + providers） | 双模板 include |
 | `.fragments/rules.part.yaml`（静态规则行，两空格缩进文本碎片） | 双模板 include 拼进 `rules:` |
+| `.fragments/dns-upstreams.part.yaml`（公共 DNS 上游三键，两空格缩进文本碎片） | 主模板 include 拼进 `dns:` |
 | `party-override.yaml.tmpl`（覆写壳，组结构与主配置一致） | `gen-party-override.sh` 渲染 → `party-override.yaml`（生成物进仓库） |
 
 - 组结构段在两个模板里各写一份且逐字段一致：改组时两边同改，验证是比较两边渲染产物的 `proxy-groups`

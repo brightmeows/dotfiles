@@ -7,7 +7,7 @@
 | 文件 | 归属 | 职责 |
 |---|---|---|
 | `config.yaml.tmpl` | chezmoi 模板 | 渲染为 `~/.config/clash-meta/config.yaml`，含订阅注入逻辑 |
-| `.fragments/` | 共享片段（不部署） | 规则主体（rule-providers / 静态规则行），双模板 include |
+| `.fragments/` | 共享片段（不部署） | 规则主体（rule-providers / 静态规则行）与公共 DNS 上游 |
 | `party-override.yaml.tmpl` | 壳模板（不部署） | Clash Party / Verge Rev 覆写壳，组结构与主配置一致，共享规则片段 |
 | `party-override.yaml` | 生成物（进仓库，不部署） | 壳生成产物，GitHub raw URL 供其他设备导入 |
 | `gen-party-override.sh` | 仓库内脚本（不部署） | 渲染壳模板 → 生成物；`--check` 供 pre-commit 校验 |
