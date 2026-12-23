@@ -3,14 +3,27 @@
   gen-party-override.sh 用 chezmoi execute-template 渲染为 party-override.yaml（生成物进仓库，
   GitHub raw URL 分发）；模板与生成物均在 .chezmoiignore 排除部署，仅作仓库内/raw 消费。
 
-  与 config.yaml.tmpl 共享：.fragments/（rule-providers / rules），组结构与主配置一致。
-  必要差异：不含 dns/tun/sniffer（客户端接管配置管辖）、不含订阅域名直连与 nameserver-policy。
+  与 config.yaml.tmpl 共享：.fragments/（dns-upstreams / rule-providers / rules）与顶层 ipv6、tcp-concurrent，
+  组结构与主配置一致。
+  必要差异：dns 只带三个公共上游键，不含 fake-ip、fallback、respect-rules、nameserver-policy；
+  不含 tun/sniffer（客户端接管配置管辖）、不含订阅域名直连。
 */ -}}
 # Clash Party / Verge Rev 覆写壳（由 gen-party-override.sh 生成，勿手改）
 # 分发：https://raw.githubusercontent.com/brightmeows/dotfiles/main/dot_config/clash-meta/party-override.yaml
 # 用法：Clash Party 在“覆写”页导入上述 URL 并挂到目标订阅；Verge Rev 作为全局扩展配置导入
 #       （两家对列表字段均为整体替换：机场订阅自带的 rules / proxy-groups 被本壳完整换掉）
 # 共享事实源：.fragments/，组结构与主配置 config.yaml.tmpl 一致
+
+# 两机共用的顶层开关：IPv4 拿不到地址时 mihomo 自身仍可经 IPv6 解析与连节点。
+# 顶层 ipv6 只管 mihomo 自己的解析与出站；对应用的 AAAA 应答由 dns.ipv6 决定，壳不碰，沿用订阅的值
+ipv6: true
+tcp-concurrent: true
+
+# 公共 DNS 上游，与主配置同源；其余 dns 键由订阅或客户端提供。
+# 前提：Clash Party 关闭“接管 DNS”。接管打开时应用受控配置压在覆写之上，这段会被它的 DNS 面板盖掉
+dns:
+{{ include "dot_config/clash-meta/.fragments/dns-upstreams.part.yaml" }}
+
 # 域名分流组成员锚：默认随“🚀 节点选择”，可按网站指定具体节点
 DomainGroupMembers: &DomainGroupMembers
   - 🚀 节点选择

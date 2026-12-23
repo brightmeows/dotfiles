@@ -74,17 +74,19 @@ tags: [mihomo, clash-meta, proxy, tun]
 
 ## 共享事实源与覆写壳
 
-规则主体由主配置和覆写壳两个消费点共享，改动必须保双端同步：
+规则主体、公共 DNS 上游与顶层 `ipv6`、`tcp-concurrent` 由主配置和覆写壳两个消费点共享，改动必须保双端同步：
 
 | 事实源 | 消费点 |
 |---|---|
 | `.fragments/rule-providers.part.yaml`（RuleSet* 锚 + providers） | 双模板 include |
 | `.fragments/rules.part.yaml`（静态规则行，两空格缩进文本碎片） | 双模板 include 拼进 `rules:` |
-| `.fragments/dns-upstreams.part.yaml`（公共 DNS 上游三键，两空格缩进文本碎片） | 主模板 include 拼进 `dns:` |
+| `.fragments/dns-upstreams.part.yaml`（公共 DNS 上游三键，两空格缩进文本碎片） | 双模板 include 拼进 `dns:` |
+| 顶层 `ipv6`、`tcp-concurrent`（标量，两个模板各写一行） | 主配置与覆写壳 |
 | `party-override.yaml.tmpl`（覆写壳，组结构与主配置一致） | `gen-party-override.sh` 渲染 → `party-override.yaml`（生成物进仓库） |
 
 - 组结构段在两个模板里各写一份且逐字段一致：改组时两边同改，验证是比较两边渲染产物的 `proxy-groups`
-- 壳不含 dns / tun / sniffer / 订阅注入：本机强耦合段，且客户端接管配置优先级高于覆写
+- 壳的 `dns` 只带三个公共上游键，并以消费端关闭“接管 DNS”为前提：Party 的受控配置压在覆写之上，接管打开时这段会被它的 DNS 面板盖掉
+- 壳不含 fake-ip、fallback、respect-rules、nameserver-policy 等解析策略键，也不含 tun、sniffer、订阅注入：本机强耦合段，消费端由订阅或客户端提供
 - 改片段或组结构后跑 `bash dot_config/clash-meta/gen-party-override.sh` 重新生成；忘跑会被 pre-commit 的 `--check` 拦下
 - `.fragments/` 与生成物在 `.oxfmtrc.jsonc` 排除格式化（碎片非完整 yaml，格式化会破坏缩进）；模板与生成物在 `.chezmoiignore` 排除部署（两源条目映射同一目标，chezmoi 报 inconsistent state）
 - raw 分发地址、导入姿势与验证命令见 [docs/party-override.md](docs/party-override.md)
@@ -118,6 +120,15 @@ curl -sL <raw URL> -o /tmp/ref.yaml
 只刷新配置实际启用的库：本配置即 fallback-filter 用到的 `geoip.metadb` 与规则集 `IP-ASN` 规则用到的 `ASN.mmdb`，
 下载走直连，间隔改为 24 后的首次部署实测两库在重启后 2 秒内先后刷新。`GeoSite.dat` 未启用就不会被更新，
 向数据目录预置它不会改变更新器行为。更新成功没有日志，验证看文件修改时间。
+
+### IPv6 的三个开关与 IPv4 丢失时的表现
+
+- 顶层 `ipv6` 只管 mihomo 自己：开着才会解析 AAAA，连节点与直连目标才可能在 v4 不通时回退到 v6。关着时给 `proxy-server-nameserver` 加多少 IPv6 上游都没用。
+- `dns.ipv6` 只管对应用的应答。本配置保持 false，应用拿不到 AAAA，走的是和纯 IPv4 相同的 fake-ip 路径。
+- `fake-ip-range6` 决定应用能否拿到 IPv6 假地址：`dns.ipv6` 为 true 而它未配置时 AAAA 仍为空，两者齐备应用才会用 IPv6。本配置不配；`china_ip` 规则集没有 IPv6 段，开了之后靠 IP 兜底的国内 v6 目标会落 MATCH。
+- `strict-route` 在 TUN 没有 IPv6 地址时给 IPv6 加一条 `from all unreachable`，系统自己的 IPv6 也被拦；顶层 `ipv6` 开启后 TUN 获得 v6 地址，这条规则不再添加。
+- TUN 的 `inet6-address` 带启动检查：mihomo 启动时其他网卡没有 IPv6 就禁用 TUN 的 v6，直到重启。mihomo 自身走 v6 出站不依赖它。
+- IPv4 拿不到地址时：IPv6 双栈节点可连，url-test 自动跳过连不上的纯 v4 节点；`default-nameserver` 的 IPv6 字面量负责引导；国内双栈站点可直连，纯 IPv4 的国内站点不通，应急可临时切 `mode: global`。
 
 ### DNS 双死锁（respect-rules + fallback）
 

@@ -8,7 +8,7 @@
 |---|---|---|
 | `config.yaml.tmpl` | chezmoi 模板 | 渲染为 `~/.config/clash-meta/config.yaml`，含订阅注入逻辑 |
 | `.fragments/` | 共享片段（不部署） | 规则主体（rule-providers / 静态规则行）与公共 DNS 上游 |
-| `party-override.yaml.tmpl` | 壳模板（不部署） | Clash Party / Verge Rev 覆写壳，组结构与主配置一致，共享规则片段 |
+| `party-override.yaml.tmpl` | 壳模板（不部署） | Clash Party / Verge Rev 覆写壳，组结构与主配置一致，共享规则片段与公共 DNS 上游 |
 | `party-override.yaml` | 生成物（进仓库，不部署） | 壳生成产物，GitHub raw URL 供其他设备导入 |
 | `gen-party-override.sh` | 仓库内脚本（不部署） | 渲染壳模板 → 生成物；`--check` 供 pre-commit 校验 |
 | `deploy.sh` | 手动 sudo 脚本 | 把渲染产物搬运到 `/etc/clash-meta/` 并重载服务 |
@@ -123,6 +123,12 @@ journalctl -u clash-meta -n 30 | grep "Tun adapter listening"  # 应有该日志
 - IPv6 对应段：`fc00::/7`、`fe80::/10`、`ff00::/8`
 
 验证：`ip route get 169.254.1.1` 应走物理网卡（如 `wlp1s0`）而非 `mihomo`。
+
+### IPv6
+
+顶层 `ipv6` 开启，只放行 mihomo 自身的 IPv6：连节点与直连目标在 IPv4 不通时回退 IPv6，`default-nameserver` 带 IPv6 引导地址。对应用仍不下发 AAAA（`dns.ipv6` 为 false），走的是和纯 IPv4 相同的 fake-ip 路径。
+
+家里 IPv4 偶尔拿不到地址而 IPv6 正常时：IPv6 双栈节点可连，url-test 自动跳过连不上的纯 IPv4 节点；国内双栈站点可直连，纯 IPv4 的国内站点不通，应急可临时切 `mode: global` 让它们也走节点，IPv4 恢复后切回。各开关的分工见 `AGENTS.md`。
 
 ### allow-lan
 

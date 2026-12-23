@@ -24,7 +24,9 @@ external-ui-url: "https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-
 allow-lan: false
 mode: rule
 log-level: warning
-ipv6: false
+# 只放行 mihomo 自身的 IPv6：IPv4 拿不到地址时仍可解析 AAAA、经 IPv6 连节点与直连（v4 不通时回退）。
+# 对应用的 AAAA 应答由 dns.ipv6 决定，保持 false；TUN 随之获得 v6 地址，strict-route 不再给 IPv6 加黑洞规则
+ipv6: true
 find-process-mode: off
 unified-delay: true
 tcp-concurrent: true

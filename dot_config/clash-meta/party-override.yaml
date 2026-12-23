@@ -3,6 +3,39 @@
 # 用法：Clash Party 在“覆写”页导入上述 URL 并挂到目标订阅；Verge Rev 作为全局扩展配置导入
 #       （两家对列表字段均为整体替换：机场订阅自带的 rules / proxy-groups 被本壳完整换掉）
 # 共享事实源：.fragments/，组结构与主配置 config.yaml.tmpl 一致
+
+# 两机共用的顶层开关：IPv4 拿不到地址时 mihomo 自身仍可经 IPv6 解析与连节点。
+# 顶层 ipv6 只管 mihomo 自己的解析与出站；对应用的 AAAA 应答由 dns.ipv6 决定，壳不碰，沿用订阅的值
+ipv6: true
+tcp-concurrent: true
+
+# 公共 DNS 上游，与主配置同源；其余 dns 键由订阅或客户端提供。
+# 前提：Clash Party 关闭“接管 DNS”。接管打开时应用受控配置压在覆写之上，这段会被它的 DNS 面板盖掉
+dns:
+# 共享片段：公共 DNS 上游（位于 dns: 映射内，两空格缩进）。
+# 消费点：config.yaml.tmpl 与 party-override.yaml.tmpl（include 拼接）。
+# 只放各机共用的三个上游列表；fake-ip、fallback、respect-rules、nameserver-policy 等解析策略键由各机自管。
+# default-nameserver 必须是 IP 字面量，用来解析下面两个 DoH 的域名；含 IPv6 条目，
+# IPv4 拿不到地址时引导解析仍可走 IPv6（doh.pub 无 IPv6，届时靠 alidns）。
+# IPv6 字面量一律加引号：以 :: 结尾的裸地址会被 YAML 解析成映射，mihomo -t 直接失败。
+# nameserver 并发竞速取最快，DoH 与明文混列等于永远用明文，所以只放 DoH。
+  default-nameserver:
+    - 114.114.114.114
+    - 223.5.5.5
+    - 119.29.29.29
+    - 180.76.76.76
+    - "2400:3200::1"
+    - "2402:4e00::"
+  # 不放境外 DoH：respect-rules 下解析境外 DoH 服务端域名本身也要经节点，启动期与节点故障时扩大死锁面；
+  # 境外 DNS 全部放 fallback，由 fallback-filter 判定污染后兜底（与官方 DNS 文档示例结构一致）
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  proxy-server-nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+
+
 # 域名分流组成员锚：默认随“🚀 节点选择”，可按网站指定具体节点
 DomainGroupMembers: &DomainGroupMembers
   - 🚀 节点选择
