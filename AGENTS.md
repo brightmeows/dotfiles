@@ -39,6 +39,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 | 配置文件 | 源文件 | 目标文件 | 合并策略 |
 |---------|--------|---------|---------|
 | Git config | `dot_gitconfig.meow` | `~/.gitconfig` | .meow 覆盖同名键，保留 local-only 键 |
+| Cargo config | `dot_cargo/config.toml.tmpl` | `~/.cargo/config.toml`、`$CARGO_HOME/config.toml` | 按平台渲染（Windows 追加 rust-lld）；脚本在 `$CARGO_HOME` 与 `~/.cargo` 不同时复制渲染结果（Windows Scoop rustup），细节见 [dot_cargo/docs/cargo-config-and-sccache.md](dot_cargo/docs/cargo-config-and-sccache.md) |
 | Pi settings | `dot_pi/agent/settings.meow.json` | `~/.pi/agent/settings.json` | .meow 覆盖同名键，packages 按包身份接管（base 名相同以 .meow 为准）；快照差集合并：快照里有而 .meow 没有的自动移除（删除传导），快照里没有的视为 Pi 自加保留，去重排序；Pi 管理键保留 |
 | Environment.d | `dot_env_common` | `~/.config/environment.d/50-meow.conf` | awk 翻译 `+=`/`<=` 为 environment.d 守卫语法 |
 | Omarchy 工作区组件 | `dot_config/omarchy/plugins/brightmeows.workspaces/manifest.json` | `~/.config/omarchy/shell.json` | 仅替换 `bar.layout` 组件 id（脚本每次 apply 运行）；幂等、尊重手动删除；shell.json 不入 chezmoi 管理（Omarchy CLI 与升级迁移会就地改写） |
@@ -59,8 +60,9 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 ## 跨平台配置原则
 
 - 路径、端口、密钥等机器相关配置（如 Pi `shellPath`、GPG `signingkey`）→ 本机直接写入目标文件，不入源文件；行为、主题、偏好等共享配置 → 写入源文件，chezmoi 分发。
-- Windows 专属路径（nushell、alacritty、zellij 的 `%AppData%` 副本）由源目录 `AppData/` 下的包装模板分发：每个 `.tmpl` 用
-  `include` 引用 `dot_config/` 唯一源，非 Windows 平台经 `.chezmoiignore` 忽略 `AppData`；新增同类平台差异映射时沿用此模式，
+- Windows 专属路径（nushell、alacritty、zellij、sccache 的 `%AppData%` 副本）由源目录 `AppData/` 下的包装模板分发：每个 `.tmpl` 用
+  `include` 引用 `dot_config/` 唯一源，非 Windows 平台经 `.chezmoiignore` 忽略 `AppData`；macOS 的 `~/Library` 包装同理，
+  非 macOS 平台经 `.chezmoiignore` 忽略 `Library`。新增同类平台差异映射时沿用此模式，
   不再使用 `.chezmoiexternal.toml` 的 `file://` 条目（chezmoi 2.73.x Windows 解析损坏，apply 整体失败）。
 
 ## 文档索引
@@ -75,6 +77,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 | `dot_pi/agent/` | [docs/apply-patch-failure-modes.md](dot_pi/agent/docs/apply-patch-failure-modes.md) | apply_patch 失败率实测、Codex 格式约束、本地修复层与上游贡献状态 |
 | `dot_pi/agent/` | [docs/openai-auth.md](dot_pi/agent/docs/openai-auth.md) | pi 接入 GPT：订阅登录步骤、与 Codex CLI 认证逐项对比及缺口补齐、凭据互通边界 |
 | `dot_dsh/` | [docs/deepseek-harness-config.md](dot_dsh/docs/deepseek-harness-config.md) | DeepSeek Harness 配置托管、技能与 MCP 迁移、凭据与沙箱差异 |
+| `dot_cargo/` | [docs/cargo-config-and-sccache.md](dot_cargo/docs/cargo-config-and-sccache.md) | Cargo 配置同步到 Windows Scoop 的 `$CARGO_HOME`、sccache 三平台配置路径、rust-lld 启用范围与实测收益 |
 | `dot_agents_meow/` | [docs/agents-meow-decisions.md](dot_agents_meow/docs/agents-meow-decisions.md) | 两份常驻提示词各节的理由、否决方案、维护信号与出处；维护规范与原则索引在该目录的 `AGENTS.md` |
 | `dot_agents_meow/` | [docs/workflow-skills-boundary.md](dot_agents_meow/docs/workflow-skills-boundary.md) | agents_meow 与 workflow-skills 的边界、事实源收敛、技能清单校验方案（校验已退役） |
 | `dot_config/clash-meta/` | [docs/party-override.md](dot_config/clash-meta/docs/party-override.md) | clash-meta party 覆写配置 |

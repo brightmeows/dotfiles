@@ -27,6 +27,7 @@ docs/**
 .config/clash-meta/docs/**
 .config/fcitx5/docs/**
 .config/tmux/docs/**
+.cargo/docs/**
 
 # dsh 插件源码随 chezmoi 部署到 ~/.dsh/plugins/：profile 侧 pnpm add link: 绑定该稳定路径，
 # 仓库源树改名不再波及 dsh（2026-11-12 private_ 前缀去除断链事故的终态裁决）；
@@ -75,4 +76,9 @@ AppData
 merge-gitconfig.sh*
 # 模型配置生成依赖 python3，Windows 不运行（使用仓库中已提交的生成物）
 .chezmoiscripts/gen-pi-models.sh
+{{ end -}}
+
+# Library 包装模板仅 macOS 部署（目标为 ~/Library 下的真实路径）
+{{ if ne .chezmoi.os "darwin" -}}
+Library
 {{ end -}}

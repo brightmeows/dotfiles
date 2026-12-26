@@ -1,0 +1,37 @@
+#!/bin/bash
+# Sync rendered cargo config into $CARGO_HOME when it differs from ~/.cargo.
+# Cargo reads $CARGO_HOME/config.toml and ancestor .cargo/config.toml, not
+# ~/.cargo/config.toml unless CARGO_HOME is ~/.cargo. Linux/macOS default to
+# ~/.cargo, so this is a no-op there; Scoop's rustup on Windows points
+# CARGO_HOME at its persist directory outside $HOME.
+# Trigger: reruns when dot_cargo/config.toml.tmpl content changes
+# dot_cargo/config.toml.tmpl hash: {{ include "dot_cargo/config.toml.tmpl" | sha256sum }}
+set -euo pipefail
+
+SRC="${HOME}/.cargo/config.toml"
+cargo_home="${CARGO_HOME:-${HOME}/.cargo}"
+
+if [ ! -f "$SRC" ]; then
+  echo "Warning: $SRC not found, skipping cargo config sync" >&2
+  exit 0
+fi
+
+# Convert Windows drive paths (for example D:\...) for MSYS Git Bash tools.
+case "$cargo_home" in
+  [A-Za-z]:*)
+    if command -v cygpath >/dev/null 2>&1; then
+      cargo_home="$(cygpath -u "$cargo_home")"
+    fi
+    ;;
+esac
+
+if [ -d "$cargo_home" ]; then
+  src_dir="$(cd "$(dirname "$SRC")" && pwd -P)"
+  dest_dir="$(cd "$cargo_home" && pwd -P)"
+  if [ "$src_dir" = "$dest_dir" ]; then
+    exit 0
+  fi
+fi
+
+mkdir -p "$cargo_home"
+cp "$SRC" "${cargo_home}/config.toml"
