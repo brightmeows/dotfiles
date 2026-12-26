@@ -9,9 +9,12 @@ mode = "file"
 umask = 0o22
 {{- end }}
 
+# command 只用裸名 bash，运行时按 PATH 解析：lookPath 结果在 PowerShell 与
+# Git Bash 下分别落到 Scoop shim 和带版本号的 Git 目录，会制造 status 漂移，
+# Git 升级后版本路径还会失效。
 {{ if and (eq .chezmoi.os "windows") (lookPath "bash") -}}
 [interpreters]
-sh = { command = {{ lookPath "bash" | toJson }} }
+sh = { command = "bash" }
 {{- end }}
 
 # run_after_ 脚本每次 apply 都在“待执行”集合里，diff/status 默认把它们渲染成 new file 噪声

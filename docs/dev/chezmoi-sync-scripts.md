@@ -28,7 +28,10 @@ chezmoi 按 entry 名字母序应用条目，`.chezmoiscripts/`（c）排在 `.g
 `.sh` 脚本在 Windows 上没有默认解释器：chezmoi 把未配置 `interpreters` 的脚本临时落盘后直接
 `fork/exec`（当作 Win32 程序执行），报 `%1 is not a valid Win32 application`。执行通道由
 `dot_config/chezmoi/chezmoi.toml.tmpl` 提供：`lookPath "bash"` 命中（git 自带 bash 在 PATH）时渲染出
-`[interpreters] sh = <bash 路径>`。
+`[interpreters] sh = { command = "bash" }`，运行时按 PATH 解析。
+
+不要把 `lookPath "bash"` 的结果写进配置：它在 PowerShell 与 Git Bash 下分别落到 Scoop shim 和带版本号的 Git 目录，
+既造成 `chezmoi status` 漂移，Git 升级后版本路径还会失效。
 
 坑在于该配置文件由本仓库自身部署，而 chezmoi 只在启动时读取配置、apply 中途不重读。全新 Windows 机器（或配置文件丢失后）的第一遍 apply 里，脚本执行时 interpreters 尚未生效：字母序首个脚本 `gen-environmentd` fork/exec 失败即中止本轮 apply，其余脚本不再尝试。
 
