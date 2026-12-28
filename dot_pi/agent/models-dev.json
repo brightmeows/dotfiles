@@ -5,6 +5,11 @@
     },
     "opencode": {
       "disabled": true
+    },
+    "commandcode": {
+      "compat": {
+        "sendSessionAffinityHeaders": true
+      }
     }
   }
 }

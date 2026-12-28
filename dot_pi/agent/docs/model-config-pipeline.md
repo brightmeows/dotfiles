@@ -11,7 +11,10 @@ pi 的模型配置是两份手编 JSON，chezmoi 直接部署到 `~/.pi/agent`�
 | `dot_pi/agent/models.json` | Pi 原生自定义模型与保护名单 | 支持 `//` 行注释与尾逗号（不支持 `/* */`） |
 | `dot_pi/agent/models-dev.json` | models-dev 扩展用户配置：禁用、协议与端点覆盖、自定义模型 | 严格 JSON，typebox 严格校验 |
 
-当前内容：`models.json` 为空 providers；`models-dev.json` 禁用 openrouter 与 opencode 两个 models.dev 目录 provider。models.dev 目录数据由扩展运行时获取（24 小时缓存），不落仓库。
+当前内容：`models.json` 为空 providers；`models-dev.json` 禁用 openrouter 与 opencode 两个 models.dev 目录 provider，
+并为 commandcode 开启 `compat.sendSessionAffinityHeaders`（Command Code Provider API 自 2026-12-23 起要求
+`/chat/completions`、`/responses`、`/messages` 携带会话 ID，pi 的 openai-completions 仅在 compat 开启时发送
+`session_id`/`x-session-affinity` 头）。models.dev 目录数据由扩展运行时获取（24 小时缓存），不落仓库。
 
 编辑入口与 schema 见 [`dot_pi/agent/AGENTS.md`](../AGENTS.md)；models-dev 扩展的 schema 见 [pi-meow-extensions](https://github.com/brightmeows/pi-meow-extensions/tree/main/packages/models-dev)。
 
