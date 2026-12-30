@@ -9,7 +9,7 @@
   "enableSkillCommands": true,
   "codemode": {
     "mode": "on",
-    "inlineBudget": 65536
+    "inlineBudget": 262144
   },
   "applyPatch": {
     "contextLines": 1,
