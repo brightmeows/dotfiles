@@ -1,2 +1,8 @@
-{{- /* Pi 用户级指令走原生 context file 机制：部署为 ~/.pi/agent/AGENTS.override.md。源目录 AGENTS.md 是该目录的仓库内规则文档（不部署），故用 override 文件名避开目标冲突并保优先级。 */ -}}
-{{ include "dot_agents_meow/harness.AGENTS.md" -}}
+{{- /* Pi 用户级指令走原生 context file 机制：部署为 ~/.pi/agent/AGENTS.override.md，含系统行、通用提示词与 Pi 专属 Codemode 纪律。源目录 AGENTS.md 是该目录的仓库内规则文档（不部署），故用 override 文件名避开目标冲突并保优先级。 */ -}}
+**系统**: {{ with .chezmoi.osRelease }}{{ .prettyName }}{{ else }}Windows{{ end }} ({{ .chezmoi.arch }})
+
+{{ include "dot_agents_meow/harness.AGENTS.md" }}
+## Codemode 使用纪律
+
+- 3 个以上独立工具调用合并进一个 codemode 脚本并行执行；预期大输出的检索类调用先过滤再输出
+- MCP 工具（context7、cratesio-mcp、paper-search-mcp）只能通过 codemode 调用，相关场景优先使用

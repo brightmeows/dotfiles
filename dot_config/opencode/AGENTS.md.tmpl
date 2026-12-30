@@ -1,2 +1,4 @@
-{{- /* opencode 用户级规则走原生 AGENTS.md 机制：部署为 ~/.config/opencode/AGENTS.md */ -}}
+{{- /* opencode 用户级规则走原生 AGENTS.md 机制：部署为 ~/.config/opencode/AGENTS.md，含系统行与通用提示词 */ -}}
+**系统**: {{ with .chezmoi.osRelease }}{{ .prettyName }}{{ else }}Windows{{ end }} ({{ .chezmoi.arch }})
+
 {{ include "dot_agents_meow/harness.AGENTS.md" -}}

@@ -6,7 +6,7 @@ LICENSE
 # Project Specific
 AGENTS.md
 # Pi 全局指令路径：源 AGENTS.md 仅供仓库内子目录规则注入，不部署；
-# 全局人设与准则走原生 AGENTS.override.md（dot_pi/agent/AGENTS.override.md.tmpl）
+# 全局指令（系统行、人设与准则、Codemode 纪律）走原生 AGENTS.override.md（dot_pi/agent/AGENTS.override.md.tmpl）
 .pi/agent/AGENTS.md
 # 搜索源维护记录：仓库内文档，不部署
 .pi/web-search.md

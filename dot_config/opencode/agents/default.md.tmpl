@@ -6,6 +6,3 @@ permission:
 ---
 
 你是运行在 OpenCode 上的助手。
-
-{{/* 系统环境由 chezmoi 在 apply 时注入，.osRelease 来自 chezmoi 内置数据（Windows 上不可用） */}}
-**系统**: {{ with .chezmoi.osRelease }}{{ .prettyName }}{{ else }}Windows{{ end }} ({{ .chezmoi.arch }})
