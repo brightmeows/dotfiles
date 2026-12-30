@@ -79,6 +79,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 | `dot_pi/agent/` | [docs/openai-auth.md](dot_pi/agent/docs/openai-auth.md) | pi 接入 GPT：订阅登录步骤、与 Codex CLI 认证逐项对比及缺口补齐、凭据互通边界 |
 | `dot_dsh/` | [docs/deepseek-harness-config.md](dot_dsh/docs/deepseek-harness-config.md) | DeepSeek Harness 配置托管、技能与 MCP 迁移、凭据与沙箱差异 |
 | `dot_cargo/` | [docs/cargo-config-and-sccache.md](dot_cargo/docs/cargo-config-and-sccache.md) | Cargo 配置同步到 Windows Scoop 的 `$CARGO_HOME`、sccache 三平台配置路径、rust-lld 启用范围与实测收益 |
+| `private_dot_gnupg/` | [docs/gpg-passphrase-cache.md](private_dot_gnupg/docs/gpg-passphrase-cache.md) | GPG 免输密码的真相：pinentry-gnome3 外置缓存把口令存进 GNOME Keyring、安全边界与恢复弹窗方法 |
 | `dot_agents_meow/` | [docs/agents-meow-decisions.md](dot_agents_meow/docs/agents-meow-decisions.md) | 常驻提示词各节的理由、否决方案、维护信号与出处；维护规范与原则索引在该目录的 `AGENTS.md` |
 | `dot_agents_meow/` | [docs/workflow-skills-boundary.md](dot_agents_meow/docs/workflow-skills-boundary.md) | agents_meow 与 workflow-skills 的边界、事实源收敛、技能清单校验方案（校验已退役） |
 | `dot_config/clash-meta/` | [docs/party-override.md](dot_config/clash-meta/docs/party-override.md) | clash-meta party 覆写配置 |

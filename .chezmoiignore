@@ -29,6 +29,7 @@ docs/**
 .config/fcitx5/docs/**
 .config/tmux/docs/**
 .cargo/docs/**
+.gnupg/docs/**
 
 # dsh 插件源码随 chezmoi 部署到 ~/.dsh/plugins/：profile 侧 pnpm add link: 绑定该稳定路径，
 # 仓库源树改名不再波及 dsh（2026-11-12 private_ 前缀去除断链事故的终态裁决）；

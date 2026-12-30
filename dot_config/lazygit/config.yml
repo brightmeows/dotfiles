@@ -18,8 +18,9 @@ git:
       colorArg: always
       command: delta --dark --paging=never --hunk-header-decoration-style=none
   # gpgsign=true 时默认每次提交都挂起、显示 Press enter to return。
-  # 此处 pinentry 经包装脚本解析为 pinentry-qt（GUI 弹窗），且 gpg-agent
-  # 已缓存密码（最长 24h），故可安全跳过挂起，提交流程不再被打断。
+  # pinentry 包装脚本在 Hyprland 下解析为 pinentry-gnome3；passphrase 由
+  # GNOME Keyring 自动取回（见 private_dot_gnupg/docs/gpg-passphrase-cache.md），
+  # 无弹窗，故可安全跳过挂起，提交流程不再被打断。
   overrideGpg: true
 update:
   # 系统由 rpm-ostree 管理 lazygit，关闭其内置自更新检查
