@@ -1,0 +1,2 @@
+{{- /* Pi 用户级指令走原生 context file 机制：部署为 ~/.pi/agent/AGENTS.override.md。源目录 AGENTS.md 是该目录的仓库内规则文档（不部署），故用 override 文件名避开目标冲突并保优先级。 */ -}}
+{{ include "dot_agents_meow/harness.AGENTS.md" -}}

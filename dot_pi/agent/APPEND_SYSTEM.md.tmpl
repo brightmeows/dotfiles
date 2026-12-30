@@ -1,7 +1,5 @@
-{{- /* 全部代理指令通过 APPEND_SYSTEM.md 追加至系统提示词：人设在前，工程准则随后，Pi 专属纪律段在末尾 */ -}}
+{{- /* Pi 专属纪律仍通过 APPEND_SYSTEM.md 追加至系统提示词；人设与通用准则由原生 AGENTS.override.md 注入 */ -}}
 **系统**: {{ with .chezmoi.osRelease }}{{ .prettyName }}{{ else }}Windows{{ end }} ({{ .chezmoi.arch }})
-
-{{ include "dot_agents_meow/harness.AGENTS.md" }}
 
 ## Codemode 使用纪律
 

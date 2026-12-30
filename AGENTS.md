@@ -5,6 +5,7 @@
 Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime 输入法、AI 工具链等），涉及 10+ 异构格式（TOML/KDL/JSON/YAML/JSONC/Nu/INI）。精确性与一致性优先于花哨。
 
 全局代理指令文件（opencode/Pi/dsh 共用）托管于 [dot_agents_meow/harness.AGENTS.md](dot_agents_meow/harness.AGENTS.md)，本仓库仅负责 chezmoi 分发。
+各端落到自己的原生用户级 AGENTS.md 通道：Pi `~/.pi/agent/AGENTS.override.md`、opencode `~/.config/opencode/AGENTS.md`、dsh `~/.dsh/AGENTS.md`，不再塞进 `APPEND_SYSTEM.md` 或 agent prompt。
 
 修改 `dot_agents_meow/` 下的提示词前，先读 [dot_agents_meow/AGENTS.md](dot_agents_meow/AGENTS.md)：它是该目录的维护规范，Pi 与 opencode 访问该目录时自动注入，dsh 不注入；各节的理由、否决与出处在同目录的决策档案 [docs/agents-meow-decisions.md](dot_agents_meow/docs/agents-meow-decisions.md)。
 
