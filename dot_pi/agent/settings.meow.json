@@ -23,6 +23,7 @@
   "packages": [
     "npm:@brightmeows/pi-aliases",
     "npm:@brightmeows/pi-ask-user-question",
+    "npm:@brightmeows/pi-codemode-output",
     "npm:@brightmeows/pi-git-attribution",
     "npm:@brightmeows/pi-git-hooks",
     "npm:@brightmeows/pi-herdr-blocked",
