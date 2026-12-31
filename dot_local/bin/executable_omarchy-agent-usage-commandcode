@@ -1,0 +1,576 @@
+#!/usr/bin/python3
+# omarchy:summary=Print the Command Code usage record as JSON
+# omarchy:args=[--force] [--limits-only] [--write]
+# omarchy:hidden=true
+"""Collect Command Code subscription usage into one display-ready JSON record.
+
+Rate limits and the credit ledger come from Command Code's /alpha billing
+endpoints, the same routes its CLI's /usage command reads: the rolling 5-hour
+and weekly windows, the monthly allowance, the plan, and the remaining
+credits. Those routes are undocumented and may change without notice, so
+every failure keeps the last good answer and says why it isn't current.
+
+Local stats come from pi/omp sessions on the commandcode provider. The
+Omarchy agents panel only ever reads the JSON this prints, or, with
+--write, the record it atomically installs in
+~/.local/state/omarchy/agents/usage/commandcode.json.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+# The shared collector plumbing ships with the agents panel.
+sys.dont_write_bytecode = True
+os.environ.setdefault("OMARCHY_PATH", "/usr/share/omarchy")
+sys.path.insert(0, os.path.join(os.environ["OMARCHY_PATH"], "shell", "plugins", "agents"))
+from collectors import (  # noqa: E402
+  HttpError,
+  LimitsCache,
+  Stats,
+  base_record,
+  cached_scan,
+  config_home,
+  emit,
+  number,
+  obj,
+  open_json,
+  pi_session_roots,
+  scan_max_age,
+  scan_pi_sessions,
+)
+
+AGENT_ID = "commandcode"
+AGENT_NAME = "Command Code"
+PROVIDER = "commandcode"
+API_BASE_URL = "https://api.commandcode.ai"
+# Cloudflare answers urllib's default signature with 403/1010, so identify
+# the collector the way Command Code's own CLI does.
+USER_AGENT = "omarchy-agent-usage-commandcode/1.0"
+
+AUTH_HELP_NO_KEY = (
+  "Set CMD_API_KEY (or COMMAND_CODE_API_KEY) in ~/.env_self, or add "
+  "~/.config/omarchy/agents/commandcode.json with apiKey, to show Command Code limits."
+)
+AUTH_HELP_REFUSED = (
+  "Command Code rejected the saved key. Refresh CMD_API_KEY in ~/.env_self, "
+  "or update ~/.config/omarchy/agents/commandcode.json."
+)
+UNREACHABLE_HELP = (
+  "Couldn't reach Command Code's billing endpoint. Retrying shortly. "
+  "Local Command Code stats are still shown."
+)
+BAD_ANSWER_HELP = (
+  "Command Code's billing endpoint returned no usable data. "
+  "Local Command Code stats are still shown."
+)
+
+# Plans as the Command Code CLI's own table names them: label, included
+# monthly credits, and whether those credits are usage-value units rather
+# than dollars. On Go, GOAT and Pro a credit is not a dollar: the same credit
+# is worth more on a model with boosted credits, so its remaining balance is
+# reported in credits and never mixed with purchased or free dollar credits.
+PLANS = {
+  "individual-go": ("Go", 10.0, True),
+  "individual-goat": ("GOAT", 70.0, True),
+  "individual-pro": ("Pro", 30.0, True),
+  "individual-pro-v1": ("Pro", 80.0, True),
+  "individual-provider": ("Provider", 0.0, False),
+  "individual-max": ("Max", 150.0, False),
+  "individual-ultra": ("Ultra", 300.0, False),
+  "teams-pro": ("Teams Pro", 40.0, False),
+}
+# Longest first, so individual-pro-v1 wins over individual-pro and versioned
+# ids such as individual-go-v1 or individual-goat-monthly find their plan.
+KNOWN_PLANS = sorted(PLANS, key=len, reverse=True)
+
+
+# ------------------------------------------------------------- credentials
+
+
+def literal_key(value: Any) -> str:
+  text = value.strip() if isinstance(value, str) else ""
+  # pi's $VAR and !command references are resolved by pi alone, never sent.
+  return "" if not text or text.startswith(("!", "$")) else text
+
+
+def read_json_key(path: Path, *names: str) -> str:
+  try:
+    parsed = json.loads(path.read_text(encoding="utf-8"))
+  except Exception:
+    return ""
+  if isinstance(parsed, str):
+    return literal_key(parsed)
+  if not isinstance(parsed, dict):
+    return ""
+  for name in names:
+    key = literal_key(parsed.get(name))
+    if key:
+      return key
+  return ""
+
+
+def env_file_key(path: Path, *names: str) -> str:
+  try:
+    lines = path.read_text(encoding="utf-8").splitlines()
+  except Exception:
+    return ""
+  found: dict[str, str] = {}
+  for line in lines:
+    text = line.strip()
+    if not text or text.startswith("#"):
+      continue
+    if text.startswith("export "):
+      text = text[len("export "):].lstrip()
+    name, sep, value = text.partition("=")
+    if not sep or name.strip() not in names:
+      continue
+    value = value.strip().strip('"').strip("'")
+    key = literal_key(value)
+    if key:
+      found[name.strip()] = key
+  for name in names:
+    if found.get(name):
+      return found[name]
+  return ""
+
+
+def credential_candidates() -> list[str]:
+  keys: list[str] = []
+
+  def add(key: str) -> None:
+    if key and key not in keys:
+      keys.append(key)
+
+  add(literal_key(os.environ.get("COMMAND_CODE_API_KEY", "")))
+  add(literal_key(os.environ.get("CMD_API_KEY", "")))
+  add(read_json_key(config_home() / "omarchy" / "agents" / "commandcode.json", "apiKey", "key"))
+  add(read_json_key(Path.home() / ".commandcode" / "auth.json", "apiKey", "key"))
+  for path in (
+    Path.home() / ".env_self",
+    Path.home() / ".pi" / "agent" / ".env",
+    Path.home() / ".omp" / "agent" / ".env",
+  ):
+    add(env_file_key(path, "CMD_API_KEY", "COMMAND_CODE_API_KEY"))
+  return keys
+
+
+# ------------------------------------------------------------------- probe
+
+
+def finite(value: Any) -> float | None:
+  if isinstance(value, bool) or not isinstance(value, (int, float)):
+    return None
+  number_value = float(value)
+  return number_value if math.isfinite(number_value) else None
+
+
+def iso_from_ms(value: Any) -> str:
+  raw = finite(value)
+  if raw is None or raw <= 0:
+    return ""
+  # The billing endpoint sends epoch milliseconds; tolerate seconds too.
+  seconds = raw / 1000.0 if raw > 100_000_000_000 else raw
+  try:
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
+  except (OverflowError, OSError, ValueError):
+    return ""
+
+
+def plan_info(plan_id: str) -> tuple[str, float, bool] | None:
+  plan = str(plan_id or "").strip()
+  if not plan:
+    return None
+  for known in KNOWN_PLANS:
+    if plan == known or plan.startswith(known + "-"):
+      return PLANS[known]
+  return None
+
+
+def plan_label(plan_id: str) -> str:
+  plan = str(plan_id or "").strip()
+  if not plan:
+    return ""
+  info = plan_info(plan)
+  if info is not None:
+    return info[0]
+  words = plan.removeprefix("individual-").replace("-", " ").replace("_", " ").split()
+  return " ".join(word[:1].upper() + word[1:] for word in words)[:64]
+
+
+def api_get(key: str, path: str, params: dict[str, str] | None = None) -> Any:
+  url = API_BASE_URL + path
+  if params:
+    url += "?" + urllib.parse.urlencode(params)
+  request = urllib.request.Request(url, headers={
+    "Authorization": "Bearer " + key,
+    "Accept": "application/json",
+    "User-Agent": USER_AGENT,
+  })
+  return open_json(request, timeout=10)
+
+
+def parse_limits(payload: Any) -> list[dict[str, Any]]:
+  windows = obj(obj(payload).get("windowLimits"))
+  limits: list[dict[str, Any]] = []
+  for field, label in (("fiveHour", "Session (5-hour)"), ("weekly", "Weekly (7-day)")):
+    window = obj(windows.get(field))
+    used = finite(window.get("used"))
+    cap = finite(window.get("cap"))
+    if used is None or cap is None or cap <= 0:
+      continue
+    percent = max(0.0, min(1.0, used / cap))
+    # An exceeded window is spent until it resets, whatever it reads.
+    if window.get("exceeded") is True:
+      percent = 1.0
+    limits.append({
+      "label": label,
+      "percent": percent,
+      "resetsAt": iso_from_ms(window.get("resetAt")),
+    })
+  return limits
+
+
+def parse_monthly_limit(credits_payload: Any, summary: Any, plan: tuple[str, float, bool] | None, period_end: str) -> dict[str, Any] | None:
+  credits = obj(obj(credits_payload).get("credits"))
+  monthly = finite(credits.get("monthlyCredits"))
+  if monthly is None:
+    return None
+  pool: float | None = None
+  spent: float | None = None
+  if plan is not None and plan[1] > 0:
+    pool = max(plan[1], monthly)
+    spent = max(0.0, pool - monthly)
+  elif plan is None:
+    # An unknown plan can still be metered from the period summary: the grant
+    # is what remains plus what the period spent, as the CLI's own view does.
+    summary_obj = obj(summary)
+    spent_summary = finite(summary_obj.get("totalMonthlyCredits"))
+    if spent_summary is None:
+      spent_summary = finite(summary_obj.get("totalCost"))
+    if spent_summary is not None and spent_summary >= 0 and monthly + spent_summary > 0:
+      pool = monthly + spent_summary
+      spent = spent_summary
+  if pool is None or spent is None or pool <= 0:
+    return None
+  return {
+    "label": "Monthly (billing period)",
+    "title": "Monthly",
+    "percent": max(0.0, min(1.0, spent / pool)),
+    "resetsAt": period_end,
+  }
+
+
+def parse_balance(credits_payload: Any, plan: tuple[str, float, bool] | None) -> dict[str, Any] | None:
+  credits = obj(obj(credits_payload).get("credits"))
+  monthly = finite(credits.get("monthlyCredits"))
+  if monthly is None or plan is None:
+    # Without a known plan the unit of monthlyCredits is unknown, so no
+    # balance is invented in the wrong currency.
+    return None
+  purchased = finite(credits.get("purchasedCredits")) or 0.0
+  free = finite(credits.get("freeCredits")) or 0.0
+  _, plan_monthly, usage_units = plan
+  if usage_units:
+    # Go/GOAT/Pro: monthlyCredits is in usage-value credits. Bought and free
+    # credits are dollars at model cost, so they are not added to this ledger.
+    # The funded figure stays 0 so the panel shows the amount without drawing
+    # a second monthly meter beside the Monthly (billing period) window.
+    return {
+      "remaining": round(max(0.0, monthly), 6),
+      "funded": 0.0,
+      "spent": round(max(0.0, max(plan_monthly, monthly) - monthly), 6),
+      "currency": "credits",
+    }
+  remaining = max(0.0, monthly + purchased + free)
+  if plan_monthly > 0:
+    pool = max(plan_monthly, monthly)
+    funded = pool + purchased + free
+    spent = max(0.0, funded - remaining)
+  else:
+    # A pay-as-you-go plan has no included monthly pool, only bought/free
+    # credits; without a funded figure the panel shows the amount alone.
+    remaining = max(0.0, purchased + free)
+    funded = 0.0
+    spent = 0.0
+  return {
+    "remaining": round(remaining, 6),
+    "funded": round(funded, 6),
+    "spent": round(spent, 6),
+    "currency": "USD",
+  }
+
+
+def probe_limits(key: str) -> dict[str, Any]:
+  params: dict[str, str] | None = None
+  try:
+    who = api_get(key, "/alpha/whoami", {"limits": "1"})
+    org_id = obj(obj(who).get("org")).get("id")
+    if isinstance(org_id, str) and org_id:
+      params = {"orgId": org_id}
+  except HttpError as error:
+    if error.transport:
+      return {"ok": False, "transport": True, "helpText": UNREACHABLE_HELP}
+    if error.status in (401, 403):
+      return {"ok": False, "refused": True, "helpText": AUTH_HELP_REFUSED}
+    # A personal account's billing reads answer without whoami, so try them.
+  except Exception:
+    pass
+
+  try:
+    credits_payload = api_get(key, "/alpha/billing/credits", params)
+  except HttpError as error:
+    if error.transport:
+      return {"ok": False, "transport": True, "helpText": UNREACHABLE_HELP}
+    if error.status in (401, 403):
+      return {"ok": False, "refused": True, "helpText": AUTH_HELP_REFUSED}
+    help_text = (
+      f"Command Code's billing endpoint returned status {error.status}. Local Command Code stats are still shown."
+      if error.status else BAD_ANSWER_HELP
+    )
+    return {"ok": False, "helpText": help_text}
+  except Exception:
+    return {"ok": False, "helpText": BAD_ANSWER_HELP}
+  if not isinstance(credits_payload, dict) or not credits_payload:
+    return {"ok": False, "helpText": BAD_ANSWER_HELP}
+
+  plan_id = str(obj(obj(credits_payload).get("credits")).get("planId") or "")
+  period_end = ""
+  try:
+    sub_payload = api_get(key, "/alpha/billing/subscriptions", params)
+    subscription = obj(obj(sub_payload).get("data"))
+    sub_plan_id = str(subscription.get("planId") or "")
+    if sub_plan_id:
+      plan_id = sub_plan_id
+    raw_period_end = subscription.get("currentPeriodEnd")
+    if isinstance(raw_period_end, str):
+      period_end = raw_period_end.strip()
+  except Exception:
+    pass
+
+  plan = plan_info(plan_id)
+  summary: dict[str, Any] = {}
+  if plan is None:
+    # The summary only fills in a monthly pool for a plan id the CLI table
+    # doesn't know; known plans save the request.
+    try:
+      summary_payload = api_get(key, "/alpha/usage/summary", params)
+      if isinstance(summary_payload, dict):
+        summary = summary_payload
+    except Exception:
+      pass
+
+  limits = parse_limits(credits_payload)
+  monthly_limit = parse_monthly_limit(credits_payload, summary, plan, period_end)
+  if monthly_limit is not None:
+    limits.append(monthly_limit)
+  balance = parse_balance(credits_payload, plan)
+  if not limits and balance is None:
+    return {"ok": False, "helpText": "Command Code's billing endpoint returned no quota windows or credit balance. Local Command Code stats are still shown."}
+  return {"ok": True, "limits": limits, "tierLabel": plan_label(plan_id), "balance": balance}
+
+
+def cached_balance(cache: LimitsCache) -> dict[str, Any] | None:
+  raw = cache.data.get("balance")
+  if not isinstance(raw, dict):
+    return None
+  remaining = finite(raw.get("remaining"))
+  if remaining is None:
+    return None
+  funded = finite(raw.get("funded"))
+  spent = finite(raw.get("spent"))
+  return {
+    "remaining": max(0.0, remaining),
+    "funded": max(0.0, funded or 0.0),
+    "spent": max(0.0, spent or 0.0),
+    "currency": str(raw.get("currency") or "USD"),
+  }
+
+
+def collect_limits(force: bool) -> dict[str, Any]:
+  result: dict[str, Any] = {
+    "limits": [],
+    "tierLabel": "",
+    "balance": None,
+    "usageStatusText": "",
+    "authHelpText": "",
+    "retryAdvised": False,
+    "stale": False,
+    "fetchedAtMs": 0,
+    "signedIn": False,
+  }
+  candidates = credential_candidates()
+  if not candidates:
+    return result
+  result["signedIn"] = True
+
+  def answer(cache: LimitsCache, limits_list: list[dict[str, Any]], stale: bool) -> dict[str, Any]:
+    result.update(
+      limits=limits_list,
+      tierLabel=str(cache.data.get("tierLabel") or ""),
+      balance=cached_balance(cache),
+      stale=stale and bool(limits_list),
+      fetchedAtMs=cache.fetched_at if limits_list else 0,
+    )
+    return result
+
+  refused = None
+  for key in candidates:
+    cache = LimitsCache(AGENT_ID, key)
+    if cache.fresh(force, allow_empty=True):
+      return answer(cache, cache.limits, False)
+
+    with cache.lock():
+      if not force:
+        # Another run may have probed while this one waited for the lock.
+        cache.reload()
+        if cache.fresh(force, allow_empty=True):
+          return answer(cache, cache.limits, False)
+      probe = probe_limits(key)
+
+    if probe.get("ok"):
+      tier_label = probe.get("tierLabel") or str(cache.data.get("tierLabel") or "")
+      fetched_at = cache.save(
+        probe["limits"],
+        only_if_newer=True,
+        tierLabel=tier_label,
+        balance=probe.get("balance"),
+      )
+      result.update(
+        limits=probe["limits"],
+        tierLabel=tier_label,
+        balance=cached_balance(cache),
+        stale=False,
+        fetchedAtMs=fetched_at if probe["limits"] else 0,
+      )
+      return result
+
+    if probe.get("refused"):
+      fallback, _ = cache.kept()
+      if refused is None or (not refused[1] and fallback):
+        refused = (probe, fallback, cache)
+      continue
+
+    # A transported or malformed answer: keep the last good numbers, marked
+    # stale, rather than blanking the section while the endpoint is down.
+    fallback, _ = cache.kept()
+    result["retryAdvised"] = bool(probe.get("transport"))
+    answer(cache, fallback, True)
+    if fallback or cached_balance(cache) is not None:
+      result["authHelpText"] = str(probe.get("helpText") or "")
+    else:
+      result["usageStatusText"] = "Command Code limits unavailable"
+      result["authHelpText"] = str(probe.get("helpText") or "")
+    return result
+
+  # Every way in was refused: an account problem, not an outage.
+  if refused is None:
+    return result
+  probe, fallback, cache = refused
+  answer(cache, fallback, True)
+  result["usageStatusText"] = "Sign-in expired"
+  result["authHelpText"] = str(probe.get("helpText") or AUTH_HELP_REFUSED)
+  return result
+
+
+# ------------------------------------------------------------- local stats
+
+
+def model_name(raw: Any) -> str:
+  value = str(raw or "").strip().rstrip("/").split("/")[-1].split(":")[0]
+  return value or AGENT_ID
+
+
+def billed_here(provider: str, model: str, entry: dict) -> bool:
+  return provider == PROVIDER
+
+
+def run_local_scans() -> tuple[dict[str, Any], bool]:
+  stats = Stats()
+  pi_rows, pi_complete = scan_pi_sessions(r'"provider"\s*:\s*"commandcode"', billed_here)
+  for row in pi_rows:
+    stats.add_row(row, model_name(row.model))
+  return stats.snapshot(), pi_complete
+
+
+def cached_local_stats(max_age: float) -> dict[str, Any]:
+  return cached_scan(AGENT_ID, [*pi_session_roots()], max_age, run_local_scans)
+
+
+# ------------------------------------------------------------------- write
+
+
+def write_record(record: dict[str, Any]) -> None:
+  state_home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+  usage_dir = Path(state_home) / "omarchy" / "agents" / "usage"
+  usage_dir.mkdir(parents=True, exist_ok=True)
+  tmp_name = ""
+  try:
+    with tempfile.NamedTemporaryFile(
+      "w", encoding="utf-8", dir=usage_dir, prefix=f".{AGENT_ID}.", suffix=".tmp", delete=False
+    ) as handle:
+      tmp_name = handle.name
+      json.dump(record, handle, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+      handle.write("\n")
+    os.chmod(tmp_name, 0o600)
+    os.replace(tmp_name, usage_dir / f"{AGENT_ID}.json")
+  except Exception:
+    if tmp_name:
+      try:
+        os.unlink(tmp_name)
+      except OSError:
+        pass
+    raise
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description="Print the Command Code usage record as JSON")
+  parser.add_argument("--force", action="store_true")
+  parser.add_argument("--limits-only", action="store_true")
+  parser.add_argument("--write", action="store_true", help="atomically install the record for the agents panel instead of printing it")
+  args = parser.parse_args()
+
+  stats = cached_local_stats(scan_max_age(args.force, args.limits_only))
+  limits = collect_limits(args.force)
+  in_use = number(stats.get("totalPrompts")) > 0
+
+  record = base_record(
+    AGENT_ID,
+    AGENT_NAME,
+    ready=in_use or limits["signedIn"] or bool(limits["limits"]) or limits["balance"] is not None,
+    hasLocalStats=number(stats.get("totalSessions")) > 0 or in_use or bool(stats.get("modelUsage")),
+    tierLabel=limits["tierLabel"],
+    usageStatusText=limits["usageStatusText"],
+    authHelpText=limits["authHelpText"],
+    limits=limits["limits"],
+    limitsStale=limits["stale"],
+    limitsFetchedAt=limits["fetchedAtMs"],
+  )
+  if limits["balance"] is not None:
+    record["balance"] = limits["balance"]
+  if in_use and not limits["signedIn"]:
+    record["usageStatusText"] = "Waiting for auth"
+    record["authHelpText"] = AUTH_HELP_NO_KEY
+  if limits["retryAdvised"]:
+    record["retryAdvised"] = True
+  record.update(stats)
+
+  if args.write:
+    write_record(record)
+  else:
+    emit(record, sort_keys=True)
+  return 0
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())

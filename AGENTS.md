@@ -109,6 +109,7 @@ Dotfiles maintainer，管理 ~300+ 配置文件（Hyprland/niri 混成器、Rime
 | [`docs/omarchy/matebook-battery-optimization.md`](docs/omarchy/matebook-battery-optimization.md) | MateBook 续航优化：放电数据对比、battery-boost/power-log 改动、mihomo DoT 探测风暴处置（Omarchy 现役机器） |
 | [`docs/omarchy/omarchy-secure-boot切换与休眠冲突记录.md`](docs/omarchy/omarchy-secure-boot切换与休眠冲突记录.md) | 4.6 的 Limine 到 systemd-boot 迁移与 Secure Boot 启用全记录、lockdown 禁休眠的威胁模型与上游两条待审路线、回退与恢复判定（Omarchy 现役机器） |
 | [`docs/omarchy/omarchy-agents-托盘订阅限额失效与凭据修复.md`](docs/omarchy/omarchy-agents-托盘订阅限额失效与凭据修复.md) | Omarchy agents 托盘订阅限额失效：环境传播陷阱、Z.ai 与 OpenCode Go 的凭据优先级与修复、换 key 漂移与升级核对点 |
+| [`docs/omarchy/omarchy-agents面板新增commandcode用量记录.md`](docs/omarchy/omarchy-agents面板新增commandcode用量记录.md) | agents 面板自建 Command Code collector：`/alpha` 账单接口、凭据来源、systemd user timer 与升级核对点 |
 
 #### skills/（技能与工具接入）
 

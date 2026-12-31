@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh Command Code subscription usage record for the agents panel
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/omarchy-agent-usage-commandcode --limits-only --write
+Nice=10
